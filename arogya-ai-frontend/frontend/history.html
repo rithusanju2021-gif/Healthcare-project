@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat History · Arogya AI</title>
+  <meta name="description" content="Reopen or delete your previous conversations.">
+  <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/chatbot.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <section class="page-hero"><div class="container">
+      <h1 data-i18n="page.history">Chat History</h1>
+      <p>Reopen a previous conversation or delete the ones you no longer need.</p>
+    </div></section>
+    <section class="container" style="padding-bottom:2rem">
+      <div class="search-box"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><label class="sr-only" for="historySearch">Search history</label>
+        <input class="input" id="historySearch" type="search" placeholder="Search your conversations" autocomplete="off"></div>
+      <div class="state-box" id="historyState" role="status"><div class="spinner"></div><p>Loading conversations…</p></div>
+      <ul class="history-list" id="historyList"></ul>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/api.js"></script>
+  <script src="js/language.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>

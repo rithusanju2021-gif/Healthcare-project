@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Chatbot · Arogya AI</title>
+  <meta name="description" content="Ask the AI public health chatbot about diseases, symptoms and prevention.">
+  <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/chatbot.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="chat-page">
+  <div id="site-header"></div>
+  <div class="chat-layout">
+    <aside class="chat-sidebar" id="chatSidebar" aria-label="Conversations">
+      <div class="sidebar-top">
+        <button class="btn btn-primary btn-block" id="newChatBtn" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span data-i18n="chat.new">New chat</span></button>
+      </div>
+      <ul class="chat-list" id="chatList"></ul>
+      <div class="sidebar-foot"><a href="history.html"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> <span data-i18n="nav.history">History</span></a></div>
+    </aside>
+    <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+    <main class="chat-main" id="main">
+      <div class="chat-toolbar">
+        <button class="btn btn-secondary btn-icon btn-sm" id="sidebarToggle" type="button" aria-label="Show conversations"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+        <h1 id="chatTitle">AI Chatbot</h1>
+        <span class="api-status" data-api-status><span class="dot"></span><span class="txt">Checking server…</span></span>
+        <label class="sr-only" for="chatLang">Chat language</label>
+        <select id="chatLang" class="lang-select js-lang-select">
+          <option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option>
+          <option value="te">తెలుగు</option><option value="ml">മലയാളം</option><option value="kn">ಕನ್ನಡ</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" id="clearBtn" type="button"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> <span class="clear-text" data-i18n="chat.clear">Clear conversation</span></button>
+      </div>
+
+      <div class="chat-scroll" id="chatScroll" aria-live="polite">
+        <div class="chat-inner">
+          <div class="alert alert-warning" id="offlineNote" hidden><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i><span>The backend server is not reachable. You can type a question, but answers need the Flask server to be running.</span></div>
+          <section class="welcome" id="welcome">
+            <img class="logo-lg" src="assets/icons/logo.svg" alt="" width="60" height="60">
+            <h2 data-i18n="chat.welcomeTitle">Hello, I’m your health awareness assistant</h2>
+            <p data-i18n="chat.welcome">I share general information about diseases, symptoms and prevention. I don’t diagnose or prescribe.</p>
+            <p class="suggest-label" data-i18n="chat.suggested">Try asking</p>
+            <div class="suggest-grid" id="suggestGrid"></div>
+          </section>
+          <div class="chat-inner" id="chatInner" style="width:100%"></div>
+        </div>
+      </div>
+
+      <div class="emergency-wrap"><div class="alert alert-emergency" id="emergency" role="alert" hidden><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span></span></div></div>
+
+      <form class="chat-composer" id="chatForm" autocomplete="off">
+        <div class="composer-box">
+          <button class="btn btn-secondary btn-icon mic-btn" id="micBtn" type="button" aria-pressed="false" aria-label="Start voice input"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
+          <label class="sr-only" for="chatInput">Your question</label>
+          <textarea id="chatInput" rows="1" maxlength="1000" data-i18n-placeholder="chat.placeholder" placeholder="Ask a health question…"></textarea>
+          <button class="btn btn-primary btn-icon" id="sendBtn" type="submit" aria-label="Send message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+        </div>
+        <p class="chat-note" data-i18n="disclaimer">This chatbot provides general public health awareness information only. It does not provide medical diagnosis, treatment or prescriptions. Consult a qualified healthcare professional for medical advice.</p>
+      </form>
+    </main>
+  </div>
+  <script src="js/api.js"></script>
+  <script src="js/language.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/chatbot.js"></script>
+</body>
+</html>

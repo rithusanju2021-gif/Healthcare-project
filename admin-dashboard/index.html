@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Monitoring Dashboard · Arogya AI</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-badge sm"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+        <div>
+          <strong>Arogya AI</strong>
+          <span>Admin Monitor</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="navMenu">
+        <button class="nav-item active" data-section="overview" type="button">
+          <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Overview
+        </button>
+        <button class="nav-item" data-section="analytics" type="button">
+          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Usage &amp; Languages
+        </button>
+        <button class="nav-item" data-section="diseases" type="button">
+          <i class="fa-solid fa-virus" aria-hidden="true"></i> Disease Insights
+        </button>
+        <button class="nav-item" data-section="ai" type="button">
+          <i class="fa-solid fa-microchip" aria-hidden="true"></i> AI Performance
+        </button>
+        <button class="nav-item" data-section="feedback" type="button">
+          <i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i> User Feedback
+        </button>
+        <button class="nav-item" data-section="users" type="button">
+          <i class="fa-solid fa-users" aria-hidden="true"></i> Registered Users
+        </button>
+        <button class="nav-item" data-section="moderation" type="button">
+          <i class="fa-solid fa-user-shield" aria-hidden="true"></i> Moderation &amp; Retention
+        </button>
+        <button class="nav-item" data-section="audit" type="button">
+          <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Audit Logs
+        </button>
+        <button class="nav-item" data-section="content" type="button">
+          <i class="fa-solid fa-database" aria-hidden="true"></i> Knowledge Base
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-meta">
+          <strong id="adminName">Administrator</strong>
+          <span id="adminEmailDisplay">—</span>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-block" type="button">
+          <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button id="menuBtn" class="btn-icon" type="button" aria-label="Toggle menu">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+        <div>
+          <h1 id="pageTitle">Overview</h1>
+          <p id="pageSubtitle" class="topbar-sub">Live metrics from the public health SQLite database.</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="apiPill" class="status-pill"><span class="dot"></span> API</span>
+          <button id="refreshBtn" class="btn btn-secondary btn-sm" type="button">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="contentArea">
+        <div id="globalAlert" class="alert alert-error" role="alert" hidden>
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span></span>
+        </div>
+
+        <!-- Overview -->
+        <section id="sec-overview" class="section active">
+          <div class="kpi-grid" id="overviewKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Daily Conversations &amp; Questions (14 Days)</h2>
+                <span class="tag">Actual DB data</span>
+              </div>
+              <div class="chart-box"><canvas id="chartDailyUsage"></canvas></div>
+              <p class="empty-note" id="noteDailyUsage" hidden>No conversation activity recorded yet.</p>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Language Distribution (6 Languages)</h2>
+                <span class="tag">User messages</span>
+              </div>
+              <div class="chart-box"><canvas id="chartLanguagesOverview"></canvas></div>
+              <p class="empty-note" id="noteLanguagesOverview" hidden>No multilingual chat messages recorded yet.</p>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Conversation Summary (Aggregated)</h2></div>
+              <div id="overviewChatSummary"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Recent User Registrations (Masked)</h2></div>
+              <div id="overviewRecentUsers"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Usage & Languages -->
+        <section id="sec-analytics" class="section">
+          <div class="kpi-grid" id="analyticsKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Weekly Usage (8 Weeks)</h2>
+              </div>
+              <div class="chart-box"><canvas id="chartWeeklyUsage"></canvas></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Monthly Usage (6 Months)</h2>
+              </div>
+              <div class="chart-box"><canvas id="chartMonthlyUsage"></canvas></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>User Registrations Trend (14 Days)</h2></div>
+              <div class="chart-box"><canvas id="chartRegistrations"></canvas></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Language Usage Breakdown</h2></div>
+              <div id="languageTableWrap"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Most Frequently Asked Questions (Anonymized)</h2></div>
+            <div id="topQuestionsWrap"></div>
+          </div>
+        </section>
+
+        <!-- Disease Insights -->
+        <section id="sec-diseases" class="section">
+          <div class="kpi-grid" id="diseaseKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Most Frequently Searched / Asked Diseases</h2></div>
+              <div class="chart-box"><canvas id="chartTopDiseases"></canvas></div>
+              <p class="empty-note" id="noteTopDiseases" hidden>Disease search tracking has no recorded events yet.</p>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Catalog Diseases by Category</h2></div>
+              <div class="chart-box"><canvas id="chartDiseaseCategories"></canvas></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Top Diseases Table</h2></div>
+              <div id="topDiseasesTable"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Unmatched Search Queries</h2></div>
+              <div id="unmatchedQueriesTable"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- AI Performance -->
+        <section id="sec-ai" class="section">
+          <div class="panel-toolbar">
+            <label for="aiDaysFilter">Time window:</label>
+            <select id="aiDaysFilter" class="select-sm">
+              <option value="">All recorded time</option>
+              <option value="1">Last 24 hours</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+          </div>
+          <div class="kpi-grid" id="aiKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>AI API Success vs Failure vs Local NLP Fallback</h2></div>
+              <div class="chart-box"><canvas id="chartAiBreakdown"></canvas></div>
+              <p class="empty-note" id="noteAiBreakdown" hidden>No AI telemetry recorded yet.</p>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Provider Metrics</h2></div>
+              <div id="aiProviderTable"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>External AI Failure Breakdown</h2></div>
+            <div id="aiFailuresTable"></div>
+          </div>
+        </section>
+
+        <!-- User Feedback -->
+        <section id="sec-feedback" class="section">
+          <div class="kpi-grid" id="feedbackKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Rating Distribution (1–5 Stars)</h2></div>
+              <div class="chart-box"><canvas id="chartRatings"></canvas></div>
+              <p class="empty-note" id="noteRatings" hidden>No user feedback submissions recorded yet.</p>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Recent User Feedback</h2></div>
+              <div id="feedbackTable"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Registered Users -->
+        <section id="sec-users" class="section">
+          <div class="privacy-banner">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+            User contact numbers are masked by default and separated from private conversation transcripts. Viewing this list is recorded in the admin audit log.
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Registered Users &amp; Administrators</h2><span id="usersCountBadge" class="tag">0</span></div>
+            <div id="usersTable"></div>
+          </div>
+        </section>
+
+        <!-- Moderation & Retention -->
+        <section id="sec-moderation" class="section">
+          <div class="privacy-banner">
+            <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+            Privacy-aware moderation: only anonymized session metadata is listed. Opening any conversation requires a written reason and permanently logs your identity in the audit trail.
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Conversation Metadata Queue</h2>
+              <label class="inline-check"><input type="checkbox" id="onlyEmergencyChk"> Emergency flags only</label>
+            </div>
+            <div id="moderationTable"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Data Retention &amp; Purge Controls</h2></div>
+            <div class="retention-controls">
+              <label for="retentionDays">Delete conversations older than (days):</label>
+              <input id="retentionDays" type="number" min="1" max="3650" value="90" class="input-sm">
+              <button id="previewPurgeBtn" class="btn btn-secondary btn-sm" type="button">Preview count</button>
+              <button id="runPurgeBtn" class="btn btn-danger btn-sm" type="button">Purge expired</button>
+            </div>
+            <p id="retentionResult" class="hint" style="margin-top:.75rem"></p>
+          </div>
+        </section>
+
+        <!-- Audit Logs -->
+        <section id="sec-audit" class="section">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Admin Activity &amp; Conversation Access Logs</h2>
+              <select id="auditActionFilter" class="select-sm">
+                <option value="">All actions</option>
+                <option value="admin_login_success">Admin logins</option>
+                <option value="admin_login_failed">Failed logins</option>
+                <option value="view_conversation">Conversation reviews</option>
+                <option value="delete_conversation">Conversation deletions</option>
+                <option value="retention_purge">Retention purges</option>
+                <option value="view_users">Users list access</option>
+              </select>
+            </div>
+            <div id="auditTable"></div>
+          </div>
+        </section>
+
+        <!-- Knowledge Base CRUD -->
+        <section id="sec-content" class="section">
+          <div class="subtabs" id="kbTabs">
+            <button class="subtab active" data-kb="diseases" type="button">Diseases</button>
+            <button class="subtab" data-kb="faqs" type="button">FAQs</button>
+            <button class="subtab" data-kb="health-info" type="button">Health Info</button>
+            <button class="subtab" data-kb="sources" type="button">Sources</button>
+            <button class="subtab" data-kb="languages" type="button">Languages</button>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2 id="kbTitle">Diseases</h2>
+              <button id="kbAddBtn" class="btn btn-primary btn-sm" type="button">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry
+              </button>
+            </div>
+            <div id="kbTableWrap"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Moderation Transcript Modal -->
+  <div id="modModal" class="modal-backdrop" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modModalTitle">
+      <div class="modal-head">
+        <h2 id="modModalTitle">Controlled Conversation Review</h2>
+        <button class="btn-icon" data-close="modModal" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" id="modModalBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="modModal" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Knowledge Base Modal -->
+  <div id="kbModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kbModalTitle">
+      <form id="kbForm">
+        <div class="modal-head">
+          <h2 id="kbModalTitle">Add entry</h2>
+          <button class="btn-icon" data-close="kbModal" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" id="kbFormFields"></div>
+        <div class="modal-foot">
+          <button class="btn btn-secondary" data-close="kbModal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="js/admin-api.js"></script>
+  <script src="js/admin-dashboard.js"></script>
+</body>
+</html>

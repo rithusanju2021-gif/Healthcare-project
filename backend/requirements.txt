@@ -1,0 +1,28 @@
+# Core web framework
+Flask>=3.1.0,<4.0
+Flask-CORS>=5.0.0
+Flask-Bcrypt>=1.0.1
+Flask-SQLAlchemy>=3.1.1
+Flask-Limiter>=3.9.0
+SQLAlchemy>=2.0.36
+python-dotenv>=1.0.1
+
+# NLP and ML
+scikit-learn>=1.6.0
+numpy>=2.0.0
+
+# AI providers (hybrid engine)
+google-genai>=1.0.0
+openai>=1.60.0
+
+# HTTP and optional translation / voice helpers
+requests>=2.32.0
+gTTS>=2.5.4
+SpeechRecognition>=3.12.0
+
+# Testing
+pytest>=8.3.0
+pytest-cov>=6.0.0
+
+# Production WSGI servers (use gunicorn on Linux/macOS, waitress on Windows)
+waitress>=3.0.2

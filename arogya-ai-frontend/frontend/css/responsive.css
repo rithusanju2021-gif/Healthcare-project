@@ -1,0 +1,31 @@
+/* ==========================================================================
+   responsive.css — min-width breakpoint enhancements (base styles are mobile)
+   ========================================================================== */
+@media (min-width: 600px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .footer-grid { grid-template-columns: 1.4fr 1fr 1fr; }
+  .toast-stack { left: auto; }
+  .modal-backdrop { align-items: center; padding: 1rem; }
+  .modal { width: min(680px, 100%); border-radius: var(--r-lg); }
+  .detail-cols { grid-template-columns: 1fr 1fr; }
+  .steps { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 960px) {
+  :root { --header-h: 68px; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .steps { grid-template-columns: repeat(4, 1fr); }
+  .steps li { padding: 3.75rem 1.1rem 1.25rem; }
+  .steps li::before { top: 1.1rem; }
+  .section { padding: 4.5rem 0; }
+  .hero { padding: 4rem 0 4.5rem; }
+  .hero-grid { grid-template-columns: 1.05fr .95fr; gap: 3rem; }
+  .nav-toggle { display: none; }
+  .nav-panel { display: flex !important; position: static; flex: 1; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 0 0 1.5rem; border: 0; box-shadow: none; max-height: none; overflow: visible; }
+  .nav-list { display: flex; margin: 0; gap: .1rem; }
+  .nav-list a { padding: .5rem .7rem; font-size: .95rem; }
+  .header-actions { flex-wrap: nowrap; }
+}
+@media (max-width: 380px) {
+  .hero-actions .btn { width: 100%; }
+}
