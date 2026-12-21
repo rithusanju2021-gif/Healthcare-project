@@ -3,7 +3,7 @@
    Uses its own token key (`phc_admin_token`) so admin sessions stay isolated
    from ordinary user sessions.
    ========================================================================== */
-const ADMIN_API_BASE_URL = "http://127.0.0.1:5000";
+const ADMIN_API_BASE_URL = "https://healthcare-project-9163.onrender.com/";
 
 const AdminApi = (() => {
   const TOKEN_KEY = "phc_admin_token";

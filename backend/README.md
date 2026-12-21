@@ -63,7 +63,7 @@ The CLI uses `getpass` (hidden input) and writes a bcrypt-hashed password plus a
 
 ## Running All 3 Services Together Locally
 
-1. **Flask Backend (`http://127.0.0.1:5000`):**
+1. **Flask Backend (`https://healthcare-project-9163.onrender.com/`):**
    ```powershell
    cd backend
    .venv\Scripts\Activate.ps1

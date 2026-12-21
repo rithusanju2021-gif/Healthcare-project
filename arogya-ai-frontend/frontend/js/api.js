@@ -3,7 +3,7 @@
    Every network call in the app goes through this file.
    No API keys live in the frontend; the backend holds all secrets.
    ========================================================================== */
-const API_BASE_URL = "http://127.0.0.1:5000";   // change when you deploy the Flask backend
+const API_BASE_URL = "https://healthcare-project-9163.onrender.com/";   // change when you deploy the Flask backend
 const CONTACT_EMAIL = "contact@your-domain.example"; // shown in the footer / contact section
 
 const Api = (() => {

@@ -275,7 +275,7 @@ python create_admin.py
 ```
 Uses `getpass` (hidden password prompt) and creates or promotes an administrator with a bcrypt-hashed password and an `admins` permissions row (default `all`, or scoped such as `analytics`).
 
-### 10. Start the Flask Backend (`http://127.0.0.1:5000`)
+### 10. Start the Flask Backend (`https://healthcare-project-9163.onrender.com/`)
 ```powershell
 cd backend
 .venv\Scripts\Activate.ps1
@@ -409,7 +409,7 @@ FRONTEND_RESET_URL=http://127.0.0.1:8000/login.html
 
 ## 9. API Documentation
 
-Base URL (local): `http://127.0.0.1:5000`
+Base URL (local): `https://healthcare-project-9163.onrender.com/`
 
 ### Health, Chatbot, Feedback & Voice
 

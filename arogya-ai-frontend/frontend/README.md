@@ -16,7 +16,7 @@ python -m http.server 8000
 
 1. Set the backend address in **`js/api.js`** (the only place it appears):
    ```js
-   const API_BASE_URL = "http://127.0.0.1:5000";
+   const API_BASE_URL = "https://healthcare-project-9163.onrender.com/";
    const CONTACT_EMAIL = "your-real-email@example.com";   // shown in footer / About
    ```
 2. Enable CORS in Flask so the browser may call it from port 8000:
