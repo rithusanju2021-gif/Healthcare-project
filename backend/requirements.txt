@@ -27,4 +27,4 @@ pytest-cov>=6.0.0
 
 # Production WSGI servers (use gunicorn on Linux/macOS, waitress on Windows)
 waitress>=3.0.2
-
+gunicorn>=23.0.0
