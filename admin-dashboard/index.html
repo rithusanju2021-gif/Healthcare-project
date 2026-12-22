@@ -68,9 +68,10 @@
         </button>
         <div>
           <h1 id="pageTitle">Overview</h1>
-          <p id="pageSubtitle" class="topbar-sub">Live metrics from the public health SQLite database.</p>
+          <p id="pageSubtitle" class="topbar-sub">Live metrics from the public health database.</p>
         </div>
         <div class="topbar-actions">
+          <span id="dbBadge" class="tag blue" hidden>DB</span>
           <span id="apiPill" class="status-pill"><span class="dot"></span> API</span>
           <button id="refreshBtn" class="btn btn-secondary btn-sm" type="button">
             <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
@@ -234,10 +235,16 @@
         <section id="sec-users" class="section">
           <div class="privacy-banner">
             <i class="fa-solid fa-lock" aria-hidden="true"></i>
-            User contact numbers are masked by default and separated from private conversation transcripts. Viewing this list is recorded in the admin audit log.
+            User contact details are masked by default and separated from private conversation transcripts. Viewing this list is recorded in the admin audit log.
           </div>
           <div class="panel">
-            <div class="panel-head"><h2>Registered Users &amp; Administrators</h2><span id="usersCountBadge" class="tag">0</span></div>
+            <div class="panel-head">
+              <h2>Registered Users &amp; Administrators</h2>
+              <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+                <input id="userSearchInput" type="search" class="input-sm" placeholder="Filter by name, email, role…" aria-label="Filter users">
+                <span id="usersCountBadge" class="tag">0</span>
+              </div>
+            </div>
             <div id="usersTable"></div>
           </div>
         </section>

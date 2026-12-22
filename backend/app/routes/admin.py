@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, jsonify, request, session
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 from app.auth_utils import (
     admin_permission_required,
@@ -704,12 +704,7 @@ def moderation_list_conversations():
 
     q = ChatSession.query
     if only_emergency:
-        em_session_pks = (
-            db.session.query(ChatMessage.session_pk)
-            .filter_by(emergency=True)
-            .distinct()
-            .subquery()
-        )
+        em_session_pks = select(ChatMessage.session_pk).where(ChatMessage.emergency.is_(True)).distinct()
         q = q.filter(ChatSession.id.in_(em_session_pks))
 
     sessions = q.order_by(ChatSession.updated_at.desc()).limit(limit).all()

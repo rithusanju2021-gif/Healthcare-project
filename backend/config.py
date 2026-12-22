@@ -38,16 +38,42 @@ def _parse_origins(raw: str | None) -> list[str]:
 def _normalize_database_url(raw: str | None) -> str:
     if not raw:
         return f"sqlite:///{(DATABASE_DIR / 'public_health.db').as_posix()}"
-    if raw.startswith("sqlite:///") and not raw.startswith("sqlite:////"):
-        rel_path = raw[len("sqlite:///"):]
+    cleaned = raw.strip()
+    if cleaned.startswith("sqlite:///") and not cleaned.startswith("sqlite:////"):
+        rel_path = cleaned[len("sqlite:///"):]
         if rel_path == ":memory:":
-            return raw
+            return cleaned
         path_obj = Path(rel_path)
         if not path_obj.is_absolute():
             abs_path = (BASE_DIR / path_obj).resolve()
             abs_path.parent.mkdir(parents=True, exist_ok=True)
             return f"sqlite:///{abs_path.as_posix()}"
-    return raw
+        return cleaned
+    # Normalize Supabase / Render Postgres URLs to psycopg3 driver
+    if cleaned.startswith("postgres://"):
+        cleaned = "postgresql+psycopg://" + cleaned[len("postgres://"):]
+    elif cleaned.startswith("postgresql://"):
+        cleaned = "postgresql+psycopg://" + cleaned[len("postgresql://"):]
+    # Enforce TLS when connecting to Supabase PostgreSQL hosts
+    if ("supabase.com" in cleaned or "supabase.co" in cleaned) and "sslmode=" not in cleaned:
+        sep = "&" if "?" in cleaned else "?"
+        cleaned = f"{cleaned}{sep}sslmode=require"
+    return cleaned
+
+
+def _build_engine_options(db_uri: str) -> dict:
+    opts: dict = {"future": True, "pool_pre_ping": True}
+    if db_uri.startswith("postgresql"):
+        opts.update(
+            {
+                "pool_recycle": int(os.getenv("DB_POOL_RECYCLE_SECONDS", "300")),
+                "pool_size": int(os.getenv("DB_POOL_SIZE", "5")),
+                "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "5")),
+                "pool_timeout": int(os.getenv("DB_POOL_TIMEOUT_SECONDS", "15")),
+                "connect_args": {"connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT_SECONDS", "10"))},
+            }
+        )
+    return opts
 
 
 class BaseConfig:
@@ -60,13 +86,14 @@ class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.getenv("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"future": True}
+    SQLALCHEMY_ENGINE_OPTIONS = _build_engine_options(SQLALCHEMY_DATABASE_URI)
 
     JSON_SORT_KEYS = False
     MAX_CONTENT_LENGTH = int(float(os.getenv("MAX_AUDIO_UPLOAD_MB", "10")) * 1024 * 1024)
 
-    # CORS
+    # CORS (exact origins preferred; optional regex for Vercel preview URLs)
     CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS"))
+    CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", "").strip()
 
     # Session and auth cookies
     TOKEN_EXPIRY_HOURS = int(os.getenv("TOKEN_EXPIRY_HOURS", "24"))
@@ -168,6 +195,7 @@ class TestingConfig(BaseConfig):
     TESTING = True
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_ENGINE_OPTIONS = {"future": True}
     RATELIMIT_ENABLED = False
     SECRET_KEY = "test-secret-key-not-for-production-use-only-pytest"
     AI_PROVIDER = "local"

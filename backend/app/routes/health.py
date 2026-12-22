@@ -21,6 +21,7 @@ health_bp = Blueprint("health", __name__)
 def health_check():
     """Verify server and database availability without exposing secrets."""
     db_status = "connected"
+    db_dialect = db.engine.dialect.name if db.engine else "unknown"
     disease_count = 0
     faq_count = 0
     enabled_langs: list[str] = []
@@ -42,6 +43,7 @@ def health_check():
                 "status": "ok" if db_status == "connected" else "degraded",
                 "service": "Arogya AI Public Health Chatbot API",
                 "database": db_status,
+                "database_dialect": db_dialect,
                 "counts": {"diseases": disease_count, "faqs": faq_count},
                 "supported_languages": enabled_langs or list(current_app.config.get("SUPPORTED_LANGUAGES", ())),
                 "ai_providers": get_provider_status(current_app.config),

@@ -6,6 +6,7 @@ import logging
 import os
 
 from flask import Flask, jsonify
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from app.extensions import bcrypt, cors, db, limiter
@@ -51,6 +52,21 @@ def _register_error_handlers(app: Flask) -> None:
                 }
             ),
             exc.code or 500,
+        )
+
+    @app.errorhandler(SQLAlchemyError)
+    def handle_db_error(exc: SQLAlchemyError):
+        db.session.rollback()
+        app.logger.error("Database error (%s)", type(exc).__name__)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Database service is temporarily unavailable. Please try again shortly.",
+                    "error": "Database unavailable",
+                }
+            ),
+            503,
         )
 
     @app.errorhandler(Exception)
@@ -105,9 +121,15 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     # Initialize extensions
     db.init_app(app)
     bcrypt.init_app(app)
+    allowed_origins: list = list(app.config["CORS_ORIGINS"])
+    origin_regex = (app.config.get("CORS_ORIGIN_REGEX") or "").strip()
+    if origin_regex:
+        import re
+
+        allowed_origins.append(re.compile(origin_regex))
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        resources={r"/api/*": {"origins": allowed_origins}},
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "Accept"],
         supports_credentials=True,

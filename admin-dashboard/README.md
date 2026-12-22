@@ -4,7 +4,7 @@ Dedicated administrator portal isolated from the user-facing chatbot frontend.
 
 ## Run Locally
 
-Start the Flask backend first (`https://healthcare-project-9163.onrender.com/`), then serve this folder on port **8001**:
+Start the Flask backend first (`http://127.0.0.1:5000`), then serve this folder on port **8001**:
 
 ```powershell
 cd admin-dashboard

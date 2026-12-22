@@ -10,9 +10,9 @@ Secure, modular Flask REST API powering the **Arogya AI** public health awarenes
 
 - **Phone Number + OTP Authentication:** Mobile registration (`POST /api/auth/register`), SMS OTP delivery (`POST /api/auth/send-otp`), constant-time HMAC-hashed OTP verification (`POST /api/auth/verify-otp`) with expiry, max attempts, resend cooldown, and hourly cap. Optional email and optional password login supported. Legacy email+password routes (`/api/register`, `/api/login`) remain compatible.
 - **Separate Admin Auth & RBAC:** Dedicated `POST /api/admin/login` creating `admin`-scoped tokens stored separately from ordinary user sessions. Ordinary users cannot log into `/api/admin/login`; admins cannot log into user routes. Permission-gated moderation (`permissions='all'` or `'moderation'`).
-- **Admin Monitoring & Analytics:** Real SQLite metrics for users, daily/weekly/monthly usage, 6-language counts, top searched diseases, anonymized top questions, AI API success/failure/latency, local NLP fallback count, feedback ratings, and immutable admin audit logs. Unavailable statistics return `null` (rendered as **N/A**), never dummy zeros.
+- **Admin Monitoring & Analytics:** Real database metrics (SQLite locally, Supabase PostgreSQL in production) for users, daily/weekly/monthly usage, 6-language counts, top searched diseases, anonymized top questions, Groq (`openai/gpt-oss-120b`), Gemini & OpenAI success/failure/latency, local NLP fallback count, feedback ratings, and immutable admin audit logs. Unavailable statistics return `null` (rendered as **N/A**), never dummy zeros.
 - **Privacy-Aware Moderation & Retention:** Session list returns metadata only (no message text). Inspecting a conversation requires a written reason (`>= 5` chars) and permanently logs the admin identity, target session, timestamp, IP, and reason. Includes retention preview & confirmed purge controls.
-- **Hybrid AI & 6-Language Support:** Scikit-learn TF-IDF + cosine similarity local NLP engine + Google Gemini & OpenAI APIs with automatic fallback. Full native support for English, Tamil, Hindi, Telugu, Malayalam, and Kannada.
+- **Hybrid AI & 6-Language Support:** Scikit-learn TF-IDF + cosine similarity local NLP engine + **Groq (`openai/gpt-oss-120b`)**, MedlinePlus Web Service retrieval, Google Gemini & OpenAI alternatives with automatic fallback and SSE streaming. Full native support for English, Tamil, Hindi, Telugu, Malayalam, and Kannada.
 - **Safety & Voice:** Emergency warning detection (`112`/`108`), self-harm helpline (`Tele-MANAS: 14416`), diagnosis/prescription refusal, output guardrails, and modular STT/TTS voice endpoints.
 
 ---
@@ -63,7 +63,7 @@ The CLI uses `getpass` (hidden input) and writes a bcrypt-hashed password plus a
 
 ## Running All 3 Services Together Locally
 
-1. **Flask Backend (`https://healthcare-project-9163.onrender.com/`):**
+1. **Flask Backend (`http://127.0.0.1:5000`):**
    ```powershell
    cd backend
    .venv\Scripts\Activate.ps1
@@ -107,7 +107,7 @@ The CLI uses `getpass` (hidden input) and writes a bcrypt-hashed password plus a
 - `GET /api/admin/analytics` — daily/weekly/monthly usage, registrations, 6-language stats
 - `GET /api/admin/disease-statistics` — top diseases, source breakdown, unmatched searches
 - `GET /api/admin/chat-statistics` — anonymized top questions & usage summaries
-- `GET /api/admin/ai-performance?days=<n>` — Gemini/OpenAI success/failure/latency & local NLP fallback
+- `GET /api/admin/ai-performance?days=<n>` — Groq, Gemini & OpenAI success/failure/latency & local NLP fallback
 - `GET /api/admin/feedback` — average rating, 1–5 star distribution, recent comments
 - `GET /api/admin/users` — masked user list (logged to audit trail)
 - `GET /api/admin/moderation/conversations` — metadata only (`moderation` permission)

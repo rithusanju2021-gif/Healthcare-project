@@ -72,7 +72,7 @@
     overview: ["Overview", "Key metrics across users, chats, languages, AI engines, and feedback."],
     analytics: ["Usage & Languages", "Daily, weekly, and monthly trends plus all 6 supported Indian languages."],
     diseases: ["Disease Insights", "Most searched diseases, chat inquiries, and catalog categories."],
-    ai: ["AI Performance", "Gemini/OpenAI success vs failure rates, latency, and local NLP fallback usage."],
+    ai: ["AI Performance", "Groq GPT-OSS 120B, Gemini & OpenAI success rates, latency, and local NLP fallback."],
     feedback: ["User Feedback", "Ratings and comments submitted by users."],
     users: ["Registered Users", "Privacy-masked account directory separated from private chat content."],
     moderation: ["Moderation & Retention", "Reason-logged conversation inspection and retention purge controls."],
@@ -302,9 +302,12 @@
       const rateStr = ai.ai_success_rate_percent !== null ? `${ai.ai_success_rate_percent}%` : "N/A";
       const latStr = ai.avg_ai_latency_ms !== null ? `${ai.avg_ai_latency_ms} ms` : "N/A";
 
+      const groq = (ai.providers && ai.providers.groq) || { attempts: 0, success: 0, failure: 0, success_rate_percent: null, avg_latency_ms: null };
+      const groqRate = groq.success_rate_percent !== null ? `${groq.success_rate_percent}%` : "N/A";
       $("#aiKpis").innerHTML = [
-        kpiCard("AI API Attempts", ai.ai_api_attempts, "Gemini + OpenAI calls"),
-        kpiCard("AI API Success Rate", rateStr, ai.notes.ai_success_rate || `${ai.ai_api_success} ok / ${ai.ai_api_failure} failed`, ai.ai_success_rate_percent === null),
+        kpiCard("AI API Attempts", ai.ai_api_attempts, "Groq + Gemini + OpenAI calls"),
+        kpiCard("Groq Success Rate", groqRate, `${groq.success} ok / ${groq.failure} err · GPT-OSS 120B`, groq.success_rate_percent === null),
+        kpiCard("Overall Success Rate", rateStr, ai.notes.ai_success_rate || `${ai.ai_api_success} ok / ${ai.ai_api_failure} failed`, ai.ai_success_rate_percent === null),
         kpiCard("Avg AI Latency", latStr, ai.notes.avg_ai_latency_ms || "Response duration", ai.avg_ai_latency_ms === null),
         kpiCard("Local NLP Fallback", ai.local_nlp_fallback_count, `${ai.local_nlp_direct_count} direct NLP answers`),
       ].join("");
@@ -367,25 +370,34 @@
   }
 
   /* ---------- 6. Users ---------- */
+  let cachedUsers = [];
+  function renderUsersTable() {
+    const q = (($("#userSearchInput") && $("#userSearchInput").value) || "").trim().toLowerCase();
+    const items = q
+      ? cachedUsers.filter(u => `${u.name || ""} ${u.email || ""} ${u.phone_masked || ""} ${u.role || ""} ${u.is_active ? "active" : "disabled"}`.toLowerCase().includes(q))
+      : cachedUsers;
+    $("#usersCountBadge").textContent = `${items.length} shown / ${cachedUsers.length} total`;
+    $("#usersTable").innerHTML = items.length
+      ? `<div class="table-scroll"><table class="data">
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Verified</th><th>Role</th><th>Status</th><th>Chats</th><th>Last Active</th><th></th></tr></thead><tbody>
+        ${items.map(u => `<tr>
+          <td>#${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.email || "—")}</td>
+          <td>${esc(u.phone_masked || "—")}</td>
+          <td>${(u.is_phone_verified || u.is_email_verified) ? '<span class="tag green">Yes</span>' : '<span class="tag">No</span>'}</td>
+          <td><span class="tag ${u.role === "admin" ? "blue" : ""}">${esc(u.role)}</span></td>
+          <td>${u.is_active ? '<span class="tag green">Active</span>' : '<span class="tag red">Disabled</span>'}</td>
+          <td>${esc(u.conversation_count ?? 0)}</td>
+          <td>${esc(fmtDate(u.last_active_at))}</td>
+          <td class="actions">${u.role !== "admin" ? `<button class="btn ${u.is_active ? "btn-danger" : "btn-secondary"} btn-sm" data-toggle-user="${esc(u.id)}" data-next-state="${u.is_active ? "0" : "1"}" type="button">${u.is_active ? "Disable" : "Activate"}</button>` : ""}</td></tr>`).join("")}
+        </tbody></table></div>`
+      : '<p class="empty-note">No matching users found.</p>';
+  }
+  $("#userSearchInput") && $("#userSearchInput").addEventListener("input", renderUsersTable);
   async function loadUsers() {
     try {
       const res = await AdminApi.users();
-      const items = res.users || [];
-      $("#usersCountBadge").textContent = `${items.length} total`;
-      $("#usersTable").innerHTML = items.length
-        ? `<div class="table-scroll"><table class="data">
-          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Verified</th><th>Role</th><th>Status</th><th>Chats</th><th>Last Active</th><th></th></tr></thead><tbody>
-          ${items.map(u => `<tr>
-            <td>#${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.email || "—")}</td>
-            <td>${esc(u.phone_masked || "—")}</td>
-            <td>${(u.is_phone_verified || u.is_email_verified) ? '<span class="tag green">Yes</span>' : '<span class="tag">No</span>'}</td>
-            <td><span class="tag ${u.role === "admin" ? "blue" : ""}">${esc(u.role)}</span></td>
-            <td>${u.is_active ? '<span class="tag green">Active</span>' : '<span class="tag red">Disabled</span>'}</td>
-            <td>${esc(u.conversation_count ?? 0)}</td>
-            <td>${esc(fmtDate(u.last_active_at))}</td>
-            <td class="actions">${u.role !== "admin" ? `<button class="btn ${u.is_active ? "btn-danger" : "btn-secondary"} btn-sm" data-toggle-user="${esc(u.id)}" data-next-state="${u.is_active ? "0" : "1"}" type="button">${u.is_active ? "Disable" : "Activate"}</button>` : ""}</td></tr>`).join("")}
-          </tbody></table></div>`
-        : '<p class="empty-note">No users found.</p>';
+      cachedUsers = res.users || [];
+      renderUsersTable();
     } catch (err) { handleAuthErr(err); }
   }
 
@@ -621,9 +633,13 @@
   /* ---------- Init ---------- */
   (async () => {
     try {
-      const me = await AdminApi.me();
+      const [me, health] = await Promise.all([AdminApi.me(), AdminApi.health().catch(() => null)]);
       $("#adminName").textContent = me.admin.name || "Administrator";
       $("#adminEmailDisplay").textContent = me.admin.email || "";
+      if (health && health.database_dialect && $("#dbBadge")) {
+        $("#dbBadge").textContent = health.database_dialect === "postgresql" ? "Supabase PG" : "SQLite Local";
+        $("#dbBadge").hidden = false;
+      }
       $("#apiPill").className = "status-pill online";
       $("#apiPill").innerHTML = '<span class="dot"></span> API Connected';
       loadOverview();

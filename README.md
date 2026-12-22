@@ -1,6 +1,6 @@
 # AI-Based Public Health Chatbot for Disease Awareness (Arogya AI)
 
-A full-stack, multilingual public health awareness web application built with **Python (Flask)**, **SQLite + SQLAlchemy**, **Scikit-learn TF-IDF NLP**, **hybrid Google Gemini / OpenAI integration**, **phone-number OTP authentication**, and a **separate Admin Monitoring Dashboard**.
+A full-stack, multilingual public health awareness web application built with **Python (Flask)**, **SQLAlchemy (SQLite locally, Supabase PostgreSQL in production)**, **Scikit-learn TF-IDF NLP**, **hybrid Groq GPT-OSS 120B + MedlinePlus integration** (with Gemini/OpenAI alternatives and local NLP fallback), **phone/email OTP authentication**, and a **separate Admin Monitoring Dashboard**, ready for **Vercel + Render + Supabase** deployment.
 
 > **Medical Disclaimer:** I am an AI-based public health awareness assistant, not a medical professional. My responses are for educational purposes and should not replace professional medical advice.
 
@@ -32,7 +32,7 @@ A full-stack, multilingual public health awareness web application built with **
 **Arogya AI** is an **AI-Based Public Health Chatbot for Disease Awareness** designed to help citizens access reliable, easy-to-understand public health information about common infectious and non-communicable diseases in their preferred language.
 
 - **Why it is useful:** In many communities, timely awareness of disease symptoms, prevention steps, and emergency warning signs reduces delays in seeking care and helps curb preventable illnesses (such as mosquito-borne, water-borne, respiratory, and lifestyle diseases).
-- **Hybrid AI approach:** Every question is first processed by a local Python NLP engine (`Scikit-learn` TF-IDF + cosine similarity + keyword/alias matching) against a verified SQLite database seeded from **WHO** and **India's Ministry of Health and Family Welfare (MoHFW / NCVBDC / NTEP)**. When more flexible language generation is needed and an API key is configured, Google Gemini or OpenAI generates a response strictly grounded in the retrieved database context. If external AI APIs are unavailable or unconfigured, the system automatically falls back to the local NLP engine.
+- **Hybrid AI approach:** Every question is first processed by a local Python NLP engine (`Scikit-learn` TF-IDF + cosine similarity + keyword/alias matching) against a verified database (SQLite locally, Supabase PostgreSQL in production) seeded from **WHO** and **India's Ministry of Health and Family Welfare (MoHFW / NCVBDC / NTEP)**, optionally enriched by **MedlinePlus** topic retrieval. **Groq GPT-OSS 120B** (`openai/gpt-oss-120b`) is the primary LLM (with Google Gemini and OpenAI alternatives), strictly grounded in the retrieved context and supporting real-time SSE streaming. If external AI APIs are unavailable or unconfigured, the system automatically falls back to the local NLP engine.
 - **Multilingual public health awareness:** Supports **6 languages** — English (`en`), Tamil (`ta`), Hindi (`hi`), Telugu (`te`), Malayalam (`ml`), and Kannada (`kn`) — with static UI translations, native-script language detection, pre-seeded translated disease records and FAQs, and optional live translation via Gemini, OpenAI, or LibreTranslate.
 - **Non-diagnostic scope & limitations:** Arogya AI is strictly an awareness tool. It does **not** diagnose illnesses, prescribe medications, suggest dosages, or replace licensed medical professionals. Emergency symptoms trigger immediate helpline instructions (**112** national emergency, **108** ambulance, and **14416** Tele-MANAS for mental health crises in India).
 
@@ -46,7 +46,7 @@ A full-stack, multilingual public health awareness web application built with **
 - **Personalized User Dashboard (`dashboard.html`):** Real DB-backed greeting, verification status badges, Start Chatting CTA, recent conversations, conversation/question counters, health awareness categories, education articles, and language preference control.
 - **Six-Language Support:** Full interface and disease-awareness support in **English**, **Tamil**, **Hindi**, **Telugu**, **Malayalam**, and **Kannada**, with automatic Unicode script detection on chat inputs.
 - **Hybrid AI Chatbot (`chatbot.html`):** Natural-language Q&A backed by verified SQLite/PostgreSQL records, conversation context history, typing indicator, structured markdown replies, source citations, emergency warning notices, and suggested prompts covering diseases, symptoms, prevention, hygiene, nutrition, lifestyle, and vaccination.
-- **Local NLP Fallback:** Works offline without Gemini/OpenAI API keys using preprocessing, tokenization, keyword matching, TF-IDF, and cosine similarity.
+- **Local NLP Fallback:** Works offline without Groq/Gemini/OpenAI API keys using preprocessing, tokenization, keyword matching, TF-IDF, and cosine similarity.
 - **Health Awareness Library (`diseases.html`):** Tabbed directory featuring **10 diseases** (**Dengue, Malaria, Diabetes, Hypertension, Tuberculosis, Typhoid, Influenza, Cholera, Chickenpox, Chikungunya**) plus **8 verified public health education articles** from `/api/health-info` (hand hygiene, safe water, nutrition & lifestyle, vaccination, vector control, regular screening, mental well-being, emergency helplines).
 - **Prevention, About, Privacy & Disclaimer Pages:** Dedicated `prevention.html`, `about.html`, `privacy.html`, and `disclaimer.html`.
 - **Warning Signs & Emergency Guidance:** Multi-language detection of urgent warning signs displaying immediate emergency instructions (`112` / `108` / `14416`).
@@ -63,7 +63,8 @@ Accessible only through a **dedicated admin login page** (`login.html`) backed b
 - **Usage & Language Analytics:** Interactive Chart.js graphs and tables for 14-day daily usage, 8-week weekly usage, 6-month monthly usage, user registration trends, and counts across all 6 languages.
 - **Disease Insights:** Most frequently searched/asked diseases (across search, detail views, and chat), catalog breakdown by category, and unmatched queries.
 - **Conversation Statistics:** Aggregated conversation counts, average messages per conversation, emergency detections, and anonymized frequently asked questions (separated from individual user identities).
-- **AI API Performance & Fallback Monitoring:** Gemini and OpenAI attempt counts, success/failure rates, average latency (ms), failure breakdown by error type, direct local NLP responses, and automatic NLP fallback counts. Unavailable metrics are returned as `null` and displayed as **N/A** (never dummy zeros).
+- **AI API Performance & Fallback Monitoring:** Groq (`openai/gpt-oss-120b`), Gemini, and OpenAI attempt counts, success/failure rates, average latency (ms), failure breakdown by error type, direct local NLP responses, and automatic NLP fallback counts. Unavailable metrics are returned as `null` and displayed as **N/A** (never dummy zeros).
+- **Database Status & User Search:** Live database dialect badge (`Supabase PG` / `SQLite Local`) powered by `/api/health`, plus real-time client-side filtering on the masked Registered Users table.
 - **User Feedback Monitoring:** Total feedback submissions, average rating, 1–5 star distribution chart, and recent feedback comments.
 - **User Management View:** Masked user directory (`phone_masked`, `email_masked`) displaying verification status, role, language, active/disabled status, conversation count, and last active timestamp, plus audited **Activate / Disable** controls (`PUT /api/admin/users/<id>/status` — revokes sessions immediately and blocks admin self-lockout).
 - **Date-Windowed Analytics:** Filter daily trends and language counts by `7`, `14`, `30`, or `90` days (`GET /api/admin/analytics?days=`).
@@ -79,14 +80,14 @@ Accessible only through a **dedicated admin login page** (`login.html`) backed b
 
 ```mermaid
 flowchart LR
-    U["User"] --> FE["User Frontend (HTML/CSS/JS :8000)"]
-    FE -->|"REST JSON + Bearer Token"| API["Flask REST API (:5000)"]
+    U["User"] --> FE["User Frontend (Vercel / :8000)"]
+    FE -->|"REST JSON + Bearer Token / SSE"| API["Flask REST API (Render / :5000)"]
     API --> AUTH["Auth & Safety Layer (OTP / Bcrypt / Safety Checks)"]
     AUTH --> LANG["Language Detection & Translation"]
     LANG --> NLP["Local NLP Engine (TF-IDF + Cosine Similarity)"]
-    NLP --> DB[("SQLite Database (SQLAlchemy ORM)")]
+    NLP --> DB[("SQLite (local) / Supabase PostgreSQL (prod)")]
     NLP -->|"Sufficient Confidence"| RESP["Safety Guard & Disclaimer"]
-    NLP -->|"Needs Flexible Reasoning"| LLM["AI API (Gemini / OpenAI)"]
+    NLP -->|"Needs Flexible Reasoning"| LLM["AI API (Groq GPT-OSS 120B / Gemini / OpenAI)"]
     LLM -->|"On Failure / Unconfigured"| NLP
     LLM --> RESP
     RESP -->|"Persist History & Telemetry"| DB
@@ -97,11 +98,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["Administrator"] --> AFE["Admin Portal (admin-dashboard :8001)"]
+    A["Administrator"] --> AFE["Admin Portal (Vercel / :8001)"]
     AFE -->|"POST /api/admin/login"| AAUTH["Admin Auth & RBAC (auth_scope='admin')"]
     AAUTH --> API["Monitoring, Moderation & CRUD APIs"]
     API --> AUDIT["Admin Activity Logger"]
-    API --> DB[("SQLite Database (Analytics / Telemetry / Audit)")]
+    API --> DB[("SQLite / Supabase PostgreSQL (RLS Locked)")]
     AUDIT --> DB
     API --> AFE
 ```
@@ -120,14 +121,14 @@ flowchart LR
 | Admin Dashboard | HTML5, CSS3, JavaScript (ES6+), Chart.js 4.4 (CDN), Font Awesome (CDN) | Isolated monitoring dashboard with charts, tables, moderation modal, and graceful table fallback if CDN is offline |
 | Backend Framework | Python 3.11+ (verified on 3.13.14), Flask 3.1+, Flask-CORS, Flask-Limiter | Modular REST API with CORS restrictions and per-endpoint rate limiting |
 | Security & Auth | Flask-Bcrypt, HMAC-SHA256, `secrets`, opaque DB-backed tokens | Bcrypt password hashing, secure OTP hashing, session revocation, RBAC, HTTP security headers |
-| Database & ORM | SQLite, SQLAlchemy 2.x, Flask-SQLAlchemy | Relational storage with foreign keys (`PRAGMA foreign_keys=ON`), indexes, and idempotent in-place migrations |
+| Database & ORM | SQLite (local), **Supabase PostgreSQL** (`psycopg[binary]`, prod), SQLAlchemy 2.x, Flask-SQLAlchemy | Relational storage with FK constraints, pooled TLS connections, RLS lockdown SQL, and idempotent migrations |
 | Local NLP Engine | Scikit-learn (`TfidfVectorizer`, `cosine_similarity`), NumPy | Offline word + char-ngram TF-IDF retrieval, keyword/alias matching, and intent detection |
 | External AI APIs | **Groq (`groq` SDK, `openai/gpt-oss-120b`)**, Google Gemini (`google-genai`), OpenAI (`openai`) | Primary LLM reasoning via Groq with real-time SSE streaming, Gemini/OpenAI alternatives, and automatic fallback to local NLP |
 | Medical Knowledge Retrieval | Local SQLite/PostgreSQL DB + **MedlinePlus Web Service** (`wsearch.nlm.nih.gov`) | Separate retrieval module fetching real health topic titles/URLs from NLM/NIH (never fabricates citations) |
 | Translation | Stored SQLite translations + optional Gemini / OpenAI / LibreTranslate | Native multilingual content for 6 Indian languages without falsely claiming English text is translated |
 | SMS / OTP Delivery | Configurable REST integration (`twilio`, `fast2sms`, `msg91`, `webhook`) | Mobile number OTP verification configured via `.env` |
 | Voice Processing | Browser Web Speech API + backend `SpeechRecognition` / `gTTS` / OpenAI Whisper & TTS | Client-side mic/read-aloud plus modular server-side STT/TTS endpoints |
-| Config & WSGI | `python-dotenv`, Waitress | `.env` loading and Windows-compatible production WSGI server (`gunicorn` recommended on Linux/macOS) |
+| Hosting & WSGI | **Vercel** (user + admin static sites), **Render** (Flask API via Gunicorn), Waitress (local) | Production deployment configs (`vercel.json` × 2, `backend/render.yaml`, `backend/wsgi.py`) |
 | Testing | Pytest, pytest-cov | Automated API, security, NLP, OTP, migration, and analytics test suite |
 
 ---
@@ -137,6 +138,7 @@ flowchart LR
 ```text
 Healthcare-project/
 ├── README.md                              # Complete project documentation (this file)
+├── render.yaml                            # Root Render Blueprint (auto-detected by Render)
 │
 ├── arogya-ai-frontend/
 │   └── frontend/                          # User-facing web application (port 8000)
@@ -154,7 +156,8 @@ Healthcare-project/
 │       ├── privacy.html                   # Privacy policy
 │       ├── disclaimer.html                # Medical disclaimer
 │       ├── about.html                     # About, limitations, and contact info
-│       ├── admin.html                     # Redirect notice to separate admin portal (:8001)
+│       ├── admin.html                     # Notice & link to separate Admin Monitoring Portal
+│       ├── vercel.json                    # Vercel rewrites, security headers & cache policy
 │       ├── README.md                      # Original frontend notes
 │       ├── assets/
 │       │   ├── icons/logo.svg
@@ -178,6 +181,7 @@ Healthcare-project/
 ├── admin-dashboard/                       # Separate Admin Monitoring Portal (port 8001)
 │   ├── login.html                         # Dedicated administrator login page
 │   ├── index.html                         # Monitoring dashboard, charts, moderation & CRUD
+│   ├── vercel.json                        # Vercel routing, noindex & no-store headers
 │   ├── README.md                          # Admin portal quick-start guide
 │   ├── css/admin.css                      # Admin dashboard styles
 │   └── js/
@@ -187,13 +191,17 @@ Healthcare-project/
 │
 └── backend/                               # Flask REST API & AI/NLP backend (port 5000)
     ├── app.py                             # Local development server entry point
-    ├── config.py                          # Environment-based configuration classes
+    ├── wsgi.py                            # Production WSGI entry point (Gunicorn / Render)
+    ├── render.yaml                        # Render Blueprint configuration (rootDir: backend)
+    ├── config.py                          # Env config, Supabase URL normalization & pooling
     ├── create_admin.py                    # Interactive CLI to create/update an admin securely
+    ├── seed_supabase.py                   # Interactive Supabase PostgreSQL seeder
     ├── requirements.txt                   # Python dependencies
     ├── .env.example                       # Configuration template (no real secrets)
     ├── README.md                          # Backend-specific setup reference
     ├── database/
-    │   └── public_health.db               # SQLite database (auto-created, migrated & seeded)
+    │   ├── public_health.db               # Local SQLite database (auto-created & seeded)
+    │   └── supabase_rls_and_indexes.sql   # Idempotent Supabase RLS policies & composite indexes
     ├── app/
     │   ├── __init__.py                    # Flask app factory, CORS, security headers, errors
     │   ├── extensions.py                  # db, bcrypt, cors, limiter, SQLite FK pragma
@@ -228,7 +236,10 @@ Healthcare-project/
         ├── test_chat.py                   # NLP, 6 languages, safety, LLM fallback, history, voice
         ├── test_diseases.py               # Listing, search, multilingual detail, admin CRUD
         ├── test_admin.py                  # RBAC, stats, masked users, KB CRUD
-        └── test_upgrade.py                # Phone OTP, admin isolation, analytics, moderation, migration
+        ├── test_upgrade.py                # Phone OTP, admin isolation, analytics, moderation, migration
+        ├── test_master_upgrade.py         # Dual email/phone auth, refresh rotation, dashboard, status
+        ├── test_groq_integration.py       # Groq GPT-OSS 120B, MedlinePlus, SSE streaming & safety
+        └── test_supabase_deploy.py        # Supabase URL/pooling, 503 DB handler, CORS regex & Groq KPIs
 ```
 
 ---
@@ -291,7 +302,7 @@ python create_admin.py
 ```
 Uses `getpass` (hidden password prompt) and creates or promotes an administrator with a bcrypt-hashed password and an `admins` permissions row (default `all`, or scoped such as `analytics`).
 
-### 10. Start the Flask Backend (`https://healthcare-project-9163.onrender.com/`)
+### 10. Start the Flask Backend (`http://127.0.0.1:5000`)
 ```powershell
 cd backend
 .venv\Scripts\Activate.ps1
@@ -317,13 +328,40 @@ python -m http.server 8001
 - **User Portal:** `http://127.0.0.1:8000/index.html`
 - **Admin Login & Monitoring Dashboard:** `http://127.0.0.1:8001/login.html`
 
-### Production Deployment Architecture (Netlify + Render + Supabase)
+### Production Deployment Architecture (Vercel + Render + Supabase)
 
-- **Backend:** Deploy `backend/` on Render using Gunicorn (`gunicorn wsgi:app`) with `DATABASE_URL` pointing to Supabase PostgreSQL (`psycopg[binary]`). `app/migrate.py` runs safe `ADD COLUMN IF NOT EXISTS` migrations automatically on PostgreSQL startup as well as SQLite in-place migrations locally.
-- **Database note:** This repository uses **SQLAlchemy ORM** backed by **SQLite locally** (`backend/database/public_health.db`) and **Supabase PostgreSQL in production** (`psycopg[binary]`). It does **not** use MongoDB.
-- **User Frontend & Admin Portal:** Deployed as static HTML/CSS/JS sites (e.g., Netlify). `js/api.js` and `admin-dashboard/js/admin-api.js` automatically point to `http://127.0.0.1:5000` on `localhost`/`127.0.0.1` and to `https://healthcare-project-9163.onrender.com` (trailing slash normalized to avoid `//api/...`) in production, overrideable via `window.AROGYA_API_URL` / `window.AROGYA_ADMIN_API_URL`.
-- **Database Setup on Supabase:** Use `backend/seed_supabase.py` (interactive `getpass` password prompt; never hardcode credentials).
-- **Required Production Env Vars:** `FLASK_ENV=production`, `SECRET_KEY` (`>=32` random chars), `DATABASE_URL`, `CORS_ORIGINS` (exact HTTPS origins, no `*`), `COOKIE_SECURE=true`, plus optional `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SMS_PROVIDER` + credentials, and `SMTP_HOST` / `SMTP_FROM_EMAIL` / credentials for real email OTP & password resets.
+1. **Supabase PostgreSQL (Database & RLS Security)**
+   - Preserve your existing Supabase project and data — **do not** drop tables or recreate duplicate tables.
+   - Open **Supabase Dashboard → SQL Editor** and run [supabase_rls_and_indexes.sql](backend/database/supabase_rls_and_indexes.sql).
+     - Enables Row Level Security (RLS) with **no** `anon`/`authenticated` policies and revokes PostgREST privileges on all **12 private tables** (`users`, `admins`, `user_sessions`, `otp_verifications`, `password_reset_tokens`, `chat_sessions`, `chat_messages`, `user_feedback`, `admin_activity_logs`, `disease_search_logs`, `ai_telemetry_logs`, `usage_daily_stats`).
+     - Grants read-only `SELECT` RLS policies on the **10 public health awareness catalog tables**.
+     - Adds **7 composite indexes** for chat history pagination, disease search analytics, Groq telemetry, and audit logs.
+   - Never expose the Supabase `service_role` key or direct database password in frontend code.
+   - If bootstrapping a fresh Supabase database, run `python seed_supabase.py` locally (prompts securely via `getpass`).
+
+2. **Render Flask Backend (`backend/`)**
+   - Uses root [render.yaml](render.yaml) (auto-detected by Render; `rootDir: backend`, `startCommand: gunicorn wsgi:app --workers 2 --threads 4 --timeout 90`, `healthCheckPath: /api/health`). A copy also resides at [backend/render.yaml](backend/render.yaml).
+   - `config.py` automatically converts `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`, enforces `sslmode=require` on Supabase hosts, and enables connection pooling (`pool_pre_ping=True`, `pool_recycle=300`, `connect_timeout=10`).
+   - `app/migrate.py` applies safe, idempotent `ADD COLUMN IF NOT EXISTS` and index migrations on startup without deleting data.
+   - Any unexpected `SQLAlchemyError` rolls back the session and returns a clean HTTP `503` JSON response without leaking host/credential details.
+   - Set these environment variables in **Render Dashboard → Service → Environment**:
+     - `FLASK_ENV=production`
+     - `SECRET_KEY` (auto-generated or `>=32` random chars)
+     - `DATABASE_URL` (Supabase Session/Transaction pooler PostgreSQL URI)
+     - `CORS_ORIGINS` (exact HTTPS origins of both Vercel projects, comma-separated, **no `*`**)
+     - `CORS_ORIGIN_REGEX` (optional regex for Vercel preview deploys, e.g. `^https://arogya-ai-[a-z0-9-]+\.vercel\.app$`)
+     - `COOKIE_SECURE=true`, `COOKIE_SAMESITE=None` (primary auth uses `Authorization: Bearer <token>`, so cross-origin Vercel ↔ Render works even with third-party cookies blocked)
+     - `AI_PROVIDER=auto`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `MEDLINEPLUS_ENABLED=true`
+     - Optional: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SMS_PROVIDER` + credentials, `SMTP_HOST` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL`, `FRONTEND_RESET_URL`.
+   - **Security reminder:** Rotate any API key that has ever been pasted into chat or logs before deploying.
+
+3. **Vercel Frontends (Two Separate Projects)**
+   - **User Portal:** Import the repo in Vercel with Root Directory set to `arogya-ai-frontend/frontend`. Uses [vercel.json](arogya-ai-frontend/frontend/vercel.json) (`cleanUrls: true`, security headers, asset caching, and rewrites for all 14 clean routes including direct refresh).
+   - **Separate Admin Monitoring Portal:** Import the repo as a **second** Vercel project with Root Directory set to `admin-dashboard`. Uses [admin-dashboard/vercel.json](admin-dashboard/vercel.json) (`cleanUrls: false` to avoid `/index.html` → `/` redirect loops, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, `/` → `/login.html`, and rewrites for `/login` and `/dashboard`).
+   - Both `js/api.js` and `admin-dashboard/js/admin-api.js` auto-select `http://127.0.0.1:5000` locally and `https://healthcare-project-9163.onrender.com` in production (trailing slash normalized to prevent `//api/...`). Override with `window.AROGYA_API_URL` or `window.AROGYA_ADMIN_API_URL` if your Render URL differs.
+   - Verify live connectivity after deployment by opening `https://<your-render-service>/api/health` and confirming `"database": "connected"` and `"database_dialect": "postgresql"`. The Admin Dashboard topbar badge will automatically show **`Supabase PG`**.
+
+> **Database note:** This repository uses **SQLAlchemy ORM** backed by **SQLite locally** (`backend/database/public_health.db`) and **Supabase PostgreSQL in production** (`psycopg[binary]`). It does **not** use MongoDB.
 
 ---
 
@@ -338,11 +376,19 @@ SECRET_KEY=replace-with-a-long-random-secret-key
 HOST=127.0.0.1
 PORT=5000
 
-# SQLite Database
+# SQLite (local) or Supabase PostgreSQL (production)
+# postgres:// and postgresql:// auto-upgrade to postgresql+psycopg:// with sslmode=require
 DATABASE_URL=sqlite:///database/public_health.db
+DB_POOL_RECYCLE_SECONDS=300
+DB_POOL_SIZE=5
+DB_MAX_OVERFLOW=5
+DB_POOL_TIMEOUT_SECONDS=15
+DB_CONNECT_TIMEOUT_SECONDS=10
 
-# CORS (user portal :8000 + admin portal :8001)
-CORS_ORIGINS=https://healthcare-project-9163.onrender.com/
+# CORS (user portal :8000 + admin portal :8001; exact HTTPS origins in prod)
+CORS_ORIGINS=http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8001,http://localhost:8001,http://127.0.0.1:5500,http://localhost:5500
+# Optional regex for Vercel preview URLs
+CORS_ORIGIN_REGEX=
 # Session & Cookies
 TOKEN_EXPIRY_HOURS=24
 COOKIE_SECURE=false
@@ -441,7 +487,7 @@ FRONTEND_RESET_URL=http://127.0.0.1:8000/login.html
 
 ## 9. API Documentation
 
-Base URL (local): `https://healthcare-project-9163.onrender.com/`
+Base URL (local): `http://127.0.0.1:5000` (production Render default in frontend JS: `https://healthcare-project-9163.onrender.com`)
 
 ### Health, Chatbot, Feedback & Voice
 
@@ -507,7 +553,7 @@ Base URL (local): `https://healthcare-project-9163.onrender.com/`
 | `GET` | `/api/admin/analytics` | Daily/weekly/monthly usage, registrations, 6-language counts | Admin token |
 | `GET` | `/api/admin/disease-statistics` | Top searched/asked diseases, unmatched queries, categories | Admin token |
 | `GET` | `/api/admin/chat-statistics` | Anonymized top questions, counts, emergency detections | Admin token |
-| `GET` | `/api/admin/ai-performance` | Gemini/OpenAI success/failure/latency & NLP fallback (`?days=`) | Admin token |
+| `GET` | `/api/admin/ai-performance` | Groq (`openai/gpt-oss-120b`), Gemini & OpenAI success/failure/latency & NLP fallback (`?days=`) | Admin token |
 | `GET` | `/api/admin/feedback` | Average rating, 1–5 star distribution, recent feedback | Admin token |
 | `GET` | `/api/admin/users` | Masked user list (logged to audit trail) | Admin token |
 | `GET` | `/api/admin/moderation/conversations` | Metadata-only queue (`?emergency=true`) | Admin (`moderation`) |
@@ -578,7 +624,7 @@ Base URL (local): `https://healthcare-project-9163.onrender.com/`
 
 ## 10. Database Design
 
-SQLite database (`backend/database/public_health.db`) managed with SQLAlchemy ORM and SQLite foreign keys enabled (`PRAGMA foreign_keys=ON`). Contains **22 tables**:
+Managed with **SQLAlchemy ORM** — **SQLite** locally (`backend/database/public_health.db`, with `PRAGMA foreign_keys=ON`) and **Supabase PostgreSQL** in production (`psycopg[binary]`, RLS locked down via `backend/database/supabase_rls_and_indexes.sql`). Contains **22 tables**:
 
 | Group | Table | Key Purpose & Relationships |
 |---|---|---|
@@ -648,7 +694,7 @@ pytest -v
 
 ### Verified Test Coverage
 
-Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **39 passed, 0 failed** (including Groq, MedlinePlus, and SSE streaming tests):
+Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **45 passed, 0 failed** (including Groq, MedlinePlus, SSE streaming, and Supabase/Vercel/Render deployment checks):
 
 | Test File | What Is Verified |
 |---|---|
@@ -658,8 +704,10 @@ Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb
 | `tests/test_admin.py` | Auth/RBAC enforcement on all admin endpoints, real stats & masked users, CRUD for sources (`javascript:` blocked), FAQs, health info, and languages |
 | `tests/test_upgrade.py` | Phone registration & OTP lifecycle (no OTP leak, inactive until verified, attempt lockout, expiry, resend cooldown, login via OTP/password), separate admin vs user login isolation, `moderation` permission checks, audit logs, retention preview/purge, `null` (N/A) analytics on empty DB, feedback ratings, and in-place SQLite migration preserving existing rows |
 | `tests/test_master_upgrade.py` | Full registration with email+phone, independent Email & Phone OTP/Password login, honest `503` when SMTP is unconfigured, access+refresh token rotation & `logout-all`, password reset E2E, password change & account deletion, paginated/searchable chat history, real user dashboard stats, public Health Awareness Library API, admin user activate/disable (session revocation & self-lockout block), admin refresh rotation, and date-window analytics (`?days=`) |
+| `tests/test_groq_integration.py` | MedlinePlus XML parser hardening (DTD/untrusted URL rejection), Groq primary provider + required disclaimer, graceful `429`/error fallback to local NLP, SSE streaming endpoint, medical safety guardrails, secret-free `/api/health` Groq readiness, and Groq telemetry metrics |
+| `tests/test_supabase_deploy.py` | Supabase `postgres://`/`postgresql://` → `postgresql+psycopg://` + `sslmode=require` normalization, PostgreSQL vs SQLite engine pool options, `database_dialect` in `/api/health` without secret leaks, safe `503` `SQLAlchemyError` rollback handler, `CORS_ORIGIN_REGEX` matching for Vercel previews, and Groq admin KPI aggregation |
 
-> **Note on External Services:** Live Gemini, OpenAI, SMS provider, and STT/TTS API calls are tested with mocks when running offline without external API keys. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (CORS on ports `8000` & `8001`, admin login separation, monitoring endpoints, logout revocation, and `503` when `SMS_PROVIDER=none`) were verified directly against `backend/database/public_health.db`.
+> **Honest Note on External Services & Live Cloud Verification:** Live Supabase PostgreSQL SQL/RLS execution (`backend/database/supabase_rls_and_indexes.sql`), live Render deployment, and live Vercel deployments cannot be verified from a local SQLite workspace without cloud credentials. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (health dialect, CORS headers, RBAC `401` gating) were verified directly against `backend/database/public_health.db`.
 
 ---
 
@@ -698,8 +746,8 @@ Add genuine screenshots captured from your running local application inside a `d
 
 - **Project Title:** AI-Based Public Health Chatbot for Disease Awareness (**Arogya AI**)
 - **Classification:** Engineering Mini Project (Academic)
-- **Description:** Full-stack multilingual public health awareness chatbot combining local TF-IDF NLP, optional Gemini/OpenAI APIs, safety guardrails, phone OTP authentication, and a separate role-protected Admin Monitoring Dashboard.
-- **Core Stack:** HTML, CSS, JavaScript, Chart.js, Python, Flask, SQLite, SQLAlchemy, Scikit-learn, Google Gemini API, OpenAI API, Pytest.
+- **Description:** Full-stack multilingual public health awareness chatbot combining **Groq GPT-OSS 120B**, **MedlinePlus** retrieval, local TF-IDF NLP, Gemini/OpenAI alternatives, safety guardrails, email/phone OTP authentication, and a separate role-protected Admin Monitoring Dashboard — ready for **Vercel + Render + Supabase**.
+- **Core Stack:** HTML, CSS, JavaScript, Chart.js, Python, Flask, SQLAlchemy, SQLite / Supabase PostgreSQL, Scikit-learn, Groq API (`openai/gpt-oss-120b`), Google Gemini API, OpenAI API, Pytest, Vercel, Render.
 - **Quick Start Summary (PowerShell):**
   1. Backend (`:5000`): `cd backend; .venv\Scripts\Activate.ps1; python app.py`
   2. User Portal (`:8000`): `cd arogya-ai-frontend\frontend; python -m http.server 8000`

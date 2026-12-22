@@ -260,3 +260,10 @@ table.data td.actions { white-space: nowrap; text-align: right; }
   #menuBtn { display: grid; }
   .grid-2 { grid-template-columns: 1fr; }
 }
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; gap: .6rem .75rem; padding: .75rem 1rem; }
+  .topbar-actions { margin-left: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .content { padding: 1rem .9rem 2rem; }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+  .chart-box { height: 220px; }
+}

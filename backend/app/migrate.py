@@ -225,6 +225,14 @@ def _migrate_postgres() -> list[str]:
         ("Added otp_verifications.destination", "ALTER TABLE otp_verifications ADD COLUMN IF NOT EXISTS destination VARCHAR(255)"),
         ("Made otp_verifications.phone_number nullable", "ALTER TABLE otp_verifications ALTER COLUMN phone_number DROP NOT NULL"),
         ("Added chat_sessions.retained_until", "ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS retained_until TIMESTAMPTZ"),
+        # Performance indexes for analytics & history pagination on Supabase PostgreSQL
+        ("Index chat_sessions(user_id, updated_at)", "CREATE INDEX IF NOT EXISTS ix_chat_sessions_user_updated ON chat_sessions (user_id, updated_at DESC)"),
+        ("Index chat_messages(session_pk, created_at)", "CREATE INDEX IF NOT EXISTS ix_chat_messages_session_created ON chat_messages (session_pk, created_at)"),
+        ("Index chat_messages(role, created_at)", "CREATE INDEX IF NOT EXISTS ix_chat_messages_role_created ON chat_messages (role, created_at)"),
+        ("Index ai_telemetry_logs(provider_attempted, status, created_at)", "CREATE INDEX IF NOT EXISTS ix_ai_telemetry_provider_status ON ai_telemetry_logs (provider_attempted, status, created_at)"),
+        ("Index disease_search_logs(disease_name, created_at)", "CREATE INDEX IF NOT EXISTS ix_disease_search_name_created ON disease_search_logs (disease_name, created_at)"),
+        ("Index admin_activity_logs(action, created_at)", "CREATE INDEX IF NOT EXISTS ix_admin_logs_action_created ON admin_activity_logs (action, created_at DESC)"),
+        ("Index user_sessions(user_id, revoked)", "CREATE INDEX IF NOT EXISTS ix_user_sessions_user_revoked ON user_sessions (user_id, revoked)"),
     ]
     actions: list[str] = []
     for label, sql in statements:
