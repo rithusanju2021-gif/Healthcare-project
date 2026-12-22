@@ -1,4 +1,6 @@
-"""Secure OTP generation, HMAC hashing, cooldown, expiry, and attempt-limited verification."""
+"""Secure OTP generation, HMAC hashing, cooldown, expiry, and attempt-limited verification
+supporting both SMS (phone) and SMTP (email) channels independently.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ from flask import current_app
 
 from app.extensions import db
 from app.models import OTPVerification, utcnow
+from app.services.email_service import EmailUnavailableError, send_otp_email
 from app.services.sms import SMSUnavailableError, send_otp_sms
 
 
@@ -23,14 +26,18 @@ class OTPError(RuntimeError):
         self.retry_after = retry_after
 
 
+VALID_CHANNELS = {"phone", "email"}
+VALID_PURPOSES = {"registration", "login", "verify_email", "verify_phone"}
+
+
 def _otp_key() -> bytes:
     pepper = (current_app.config.get("OTP_PEPPER") or current_app.config.get("SECRET_KEY") or "").encode("utf-8")
     return pepper
 
 
-def hash_otp(phone_number: str, purpose: str, otp_code: str) -> str:
-    """Compute HMAC-SHA256 hash of OTP bound to phone number and purpose."""
-    payload = f"{phone_number}:{purpose}:{otp_code}".encode("utf-8")
+def hash_otp(destination: str, channel: str, purpose: str, otp_code: str) -> str:
+    """Compute HMAC-SHA256 hash of OTP bound to destination, channel, and purpose."""
+    payload = f"{channel}:{destination}:{purpose}:{otp_code}".encode("utf-8")
     return hmac.new(_otp_key(), payload, hashlib.sha256).hexdigest()
 
 
@@ -44,18 +51,39 @@ def _as_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
+def _destination_filter(destination: str, channel: str):
+    if channel == "phone":
+        return db.or_(
+            db.and_(OTPVerification.channel == "phone", OTPVerification.destination == destination),
+            OTPVerification.phone_number == destination,
+        )
+    return db.and_(OTPVerification.channel == "email", OTPVerification.destination == destination)
+
+
 def issue_and_send_otp(
-    phone_number: str,
-    purpose: str,
+    phone_number: str | None = None,
+    purpose: str = "login",
     user_id: int | None = None,
     ip_address: str = "",
+    *,
+    channel: str = "phone",
+    destination: str | None = None,
 ) -> dict:
-    """Enforce cooldown & hourly cap, store hashed OTP, and send via configured SMS provider.
+    """Enforce cooldown & hourly cap, store HMAC-hashed OTP, and send via SMS or SMTP.
 
     Never returns or logs the plaintext OTP.
     """
-    if purpose not in {"registration", "login"}:
+    chan = (channel or "phone").strip().lower()
+    if chan not in VALID_CHANNELS:
+        raise OTPError("Channel must be 'phone' or 'email'.", 400)
+    if purpose not in VALID_PURPOSES:
         raise OTPError("Invalid OTP purpose.", 400)
+
+    target = (destination or phone_number or "").strip()
+    if chan == "email":
+        target = target.lower()
+    if not target:
+        raise OTPError("Verification destination is required.", 400)
 
     cfg = current_app.config
     cooldown = int(cfg.get("OTP_RESEND_COOLDOWN_SECONDS", 60))
@@ -64,9 +92,11 @@ def issue_and_send_otp(
     max_attempts = int(cfg.get("OTP_MAX_ATTEMPTS", 5))
     now = utcnow()
 
-    # Check resend cooldown against latest OTP for this phone number + purpose
+    dest_filter = _destination_filter(target, chan)
+
+    # Resend cooldown check
     latest = (
-        OTPVerification.query.filter_by(phone_number=phone_number, purpose=purpose)
+        OTPVerification.query.filter(dest_filter, OTPVerification.purpose == purpose)
         .order_by(OTPVerification.created_at.desc(), OTPVerification.id.desc())
         .first()
     )
@@ -80,36 +110,43 @@ def issue_and_send_otp(
                 retry_after=wait,
             )
 
-    # Check hourly send cap per phone number
+    # Hourly cap check
     one_hour_ago = now - timedelta(hours=1)
     recent_count = OTPVerification.query.filter(
-        OTPVerification.phone_number == phone_number,
+        dest_filter,
         OTPVerification.created_at >= one_hour_ago,
     ).count()
     if recent_count >= hourly_cap:
         raise OTPError(
-            "Maximum OTP requests reached for this mobile number. Please try again later.",
+            "Maximum OTP requests reached for this address/number. Please try again later.",
             status=429,
             retry_after=3600,
         )
 
-    # Generate OTP and deliver via SMS provider BEFORE storing active record
+    # Deliver via real provider BEFORE storing active record
     otp_code = generate_otp_code(6)
     try:
-        provider = send_otp_sms(phone_number, otp_code, purpose, cfg)
-    except SMSUnavailableError as exc:
+        if chan == "email":
+            provider = send_otp_email(target, otp_code, purpose, cfg)
+        else:
+            provider = send_otp_sms(target, otp_code, purpose, cfg)
+    except (SMSUnavailableError, EmailUnavailableError) as exc:
         raise OTPError(str(exc), status=503)
 
-    # Invalidate any previously unconsumed OTPs for the same phone & purpose
-    OTPVerification.query.filter_by(phone_number=phone_number, purpose=purpose, consumed=False).update(
-        {"consumed": True}
-    )
+    # Invalidate previously unconsumed OTPs for the same channel, destination & purpose
+    OTPVerification.query.filter(
+        dest_filter,
+        OTPVerification.purpose == purpose,
+        OTPVerification.consumed.is_(False),
+    ).update({"consumed": True}, synchronize_session=False)
 
     record = OTPVerification(
         user_id=user_id,
-        phone_number=phone_number,
+        channel=chan,
+        destination=target,
+        phone_number=target if chan == "phone" else None,
         purpose=purpose,
-        otp_hash=hash_otp(phone_number, purpose, otp_code),
+        otp_hash=hash_otp(target, chan, purpose, otp_code),
         attempts=0,
         max_attempts=max_attempts,
         consumed=False,
@@ -121,20 +158,38 @@ def issue_and_send_otp(
     db.session.commit()
 
     return {
+        "channel": chan,
         "expires_in_seconds": expiry_sec,
         "resend_cooldown_seconds": cooldown,
         "provider": provider,
     }
 
 
-def verify_otp_code(phone_number: str, purpose: str, otp_code: str) -> OTPVerification:
+def verify_otp_code(
+    phone_number: str | None = None,
+    purpose: str = "login",
+    otp_code: str = "",
+    *,
+    channel: str = "phone",
+    destination: str | None = None,
+) -> OTPVerification:
     """Verify submitted OTP with constant-time comparison, expiry, and attempt limits."""
+    chan = (channel or "phone").strip().lower()
+    target = (destination or phone_number or "").strip()
+    if chan == "email":
+        target = target.lower()
+
     cleaned_code = (otp_code or "").strip()
     if not cleaned_code.isdigit() or len(cleaned_code) != 6:
         raise OTPError("Please enter a valid 6-digit OTP.", 400)
 
+    dest_filter = _destination_filter(target, chan)
     record = (
-        OTPVerification.query.filter_by(phone_number=phone_number, purpose=purpose, consumed=False)
+        OTPVerification.query.filter(
+            dest_filter,
+            OTPVerification.purpose == purpose,
+            OTPVerification.consumed.is_(False),
+        )
         .order_by(OTPVerification.created_at.desc(), OTPVerification.id.desc())
         .first()
     )
@@ -152,7 +207,7 @@ def verify_otp_code(phone_number: str, purpose: str, otp_code: str) -> OTPVerifi
         db.session.commit()
         raise OTPError("Too many invalid OTP attempts. Please request a new OTP.", 429)
 
-    expected_hash = hash_otp(phone_number, purpose, cleaned_code)
+    expected_hash = hash_otp(target, chan, purpose, cleaned_code)
     if not hmac.compare_digest(record.otp_hash, expected_hash):
         record.attempts += 1
         remaining = max(0, record.max_attempts - record.attempts)

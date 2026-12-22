@@ -1,25 +1,32 @@
 /* ==========================================================================
    admin-api.js — dedicated API client for the separate Admin Monitoring Portal.
-   Uses its own token key (`phc_admin_token`) so admin sessions stay isolated
-   from ordinary user sessions.
+   Uses its own isolated token keys so admin sessions stay separated from user sessions.
    ========================================================================== */
-const ADMIN_API_BASE_URL = "https://healthcare-project-9163.onrender.com/";
+const ADMIN_PROD_API_URL = "https://healthcare-project-9163.onrender.com";
+const ADMIN_API_BASE_URL = (
+  window.AROGYA_ADMIN_API_URL ||
+  (["127.0.0.1", "localhost"].includes(location.hostname) ? "http://127.0.0.1:5000" : ADMIN_PROD_API_URL)
+).replace(/\/+$/, "");
 
 const AdminApi = (() => {
   const TOKEN_KEY = "phc_admin_token";
+  const REFRESH_KEY = "phc_admin_refresh";
   const ADMIN_KEY = "phc_admin_profile";
 
   const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+  const getRefreshToken = () => sessionStorage.getItem(REFRESH_KEY);
   const getProfile = () => {
     try { return JSON.parse(sessionStorage.getItem(ADMIN_KEY) || "null"); }
     catch { return null; }
   };
-  const setSession = (token, admin) => {
+  const setSession = (token, admin, refreshToken = null) => {
     sessionStorage.setItem(TOKEN_KEY, token);
+    if (refreshToken) sessionStorage.setItem(REFRESH_KEY, refreshToken);
     sessionStorage.setItem(ADMIN_KEY, JSON.stringify(admin || {}));
   };
   const clearSession = () => {
     sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
     sessionStorage.removeItem(ADMIN_KEY);
   };
 
@@ -30,7 +37,28 @@ const AdminApi = (() => {
     }
   }
 
-  async function request(path, { method = "GET", body, auth = true } = {}) {
+  async function tryRefresh() {
+    const rt = getRefreshToken();
+    if (!rt) return false;
+    try {
+      const res = await fetch(ADMIN_API_BASE_URL + "/api/admin/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && data.token) {
+        setSession(data.token, data.admin, data.refresh_token || rt);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  async function request(path, { method = "GET", body, auth = true, _retried = false } = {}) {
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const token = getToken();
@@ -51,6 +79,10 @@ const AdminApi = (() => {
     try { data = await res.json(); } catch { /* non-JSON */ }
 
     if (res.status === 401 && auth) {
+      if (token && !_retried && !path.includes("/refresh")) {
+        const ok = await tryRefresh();
+        if (ok) return request(path, { method, body, auth, _retried: true });
+      }
       clearSession();
       throw new ApiError(data.message || "Admin session expired. Please sign in again.", 401);
     }
@@ -74,12 +106,16 @@ const AdminApi = (() => {
     me: () => request("/api/admin/me"),
 
     dashboard: () => request("/api/admin/dashboard"),
-    analytics: () => request("/api/admin/analytics"),
+    analytics: days => request("/api/admin/analytics" + (days ? `?days=${encodeURIComponent(days)}` : "")),
     diseaseStats: () => request("/api/admin/disease-statistics"),
     chatStats: () => request("/api/admin/chat-statistics"),
     aiPerformance: days => request("/api/admin/ai-performance" + (days ? `?days=${encodeURIComponent(days)}` : "")),
     feedback: () => request("/api/admin/feedback"),
+
     users: () => request("/api/admin/users"),
+    updateUserStatus: (id, is_active, reason = "") =>
+      request(`/api/admin/users/${encodeURIComponent(id)}/status`, { method: "PUT", body: { is_active, reason } }),
+
     auditLogs: action => request("/api/admin/audit-logs" + (action ? `?action=${encodeURIComponent(action)}` : "")),
 
     moderationList: onlyEmergency =>

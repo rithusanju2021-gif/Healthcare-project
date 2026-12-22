@@ -199,9 +199,11 @@
   }
 
   /* ---------- 2. Usage & Languages ---------- */
+  $("#analyticsDaysFilter").addEventListener("change", loadAnalytics);
   async function loadAnalytics() {
     try {
-      const [an, chat] = await Promise.all([AdminApi.analytics(), AdminApi.chatStats()]);
+      const days = $("#analyticsDaysFilter").value || "14";
+      const [an, chat] = await Promise.all([AdminApi.analytics(days), AdminApi.chatStats()]);
       $("#analyticsKpis").innerHTML = [
         kpiCard("Daily Questions", chat.usage_summary.daily, "Last 24 hours"),
         kpiCard("Weekly Questions", chat.usage_summary.weekly, "Last 7 days"),
@@ -372,18 +374,34 @@
       $("#usersCountBadge").textContent = `${items.length} total`;
       $("#usersTable").innerHTML = items.length
         ? `<div class="table-scroll"><table class="data">
-          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Mobile (Masked)</th><th>Verified</th><th>Role</th><th>Lang</th><th>Chats</th><th>Last Active</th></tr></thead><tbody>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Verified</th><th>Role</th><th>Status</th><th>Chats</th><th>Last Active</th><th></th></tr></thead><tbody>
           ${items.map(u => `<tr>
             <td>#${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.email || "—")}</td>
             <td>${esc(u.phone_masked || "—")}</td>
-            <td>${u.is_phone_verified ? '<span class="tag green">Yes</span>' : '<span class="tag">No</span>'}</td>
+            <td>${(u.is_phone_verified || u.is_email_verified) ? '<span class="tag green">Yes</span>' : '<span class="tag">No</span>'}</td>
             <td><span class="tag ${u.role === "admin" ? "blue" : ""}">${esc(u.role)}</span></td>
-            <td><code>${esc(u.language)}</code></td><td>${esc(u.conversation_count ?? 0)}</td>
-            <td>${esc(fmtDate(u.last_active_at))}</td></tr>`).join("")}
+            <td>${u.is_active ? '<span class="tag green">Active</span>' : '<span class="tag red">Disabled</span>'}</td>
+            <td>${esc(u.conversation_count ?? 0)}</td>
+            <td>${esc(fmtDate(u.last_active_at))}</td>
+            <td class="actions">${u.role !== "admin" ? `<button class="btn ${u.is_active ? "btn-danger" : "btn-secondary"} btn-sm" data-toggle-user="${esc(u.id)}" data-next-state="${u.is_active ? "0" : "1"}" type="button">${u.is_active ? "Disable" : "Activate"}</button>` : ""}</td></tr>`).join("")}
           </tbody></table></div>`
         : '<p class="empty-note">No users found.</p>';
     } catch (err) { handleAuthErr(err); }
   }
+
+  $("#usersTable").addEventListener("click", async e => {
+    const b = e.target.closest("[data-toggle-user]");
+    if (!b) return;
+    const id = b.dataset.toggleUser;
+    const activate = b.dataset.nextState === "1";
+    const reason = window.prompt(`Reason to ${activate ? "activate" : "disable"} user #${id} (optional):`) ?? null;
+    if (reason === null) return;
+    try {
+      await AdminApi.updateUserStatus(id, activate, reason);
+      toast(`User #${id} ${activate ? "activated" : "disabled"}.`, "success");
+      loadUsers();
+    } catch (err) { handleAuthErr(err); }
+  });
 
   /* ---------- 7. Moderation & Retention ---------- */
   $("#onlyEmergencyChk").addEventListener("change", loadModeration);
@@ -505,9 +523,10 @@
         { k: "question", l: "Question", req: 1 }, { k: "answer", l: "Answer", t: "textarea", req: 1 },
         { k: "language", l: "Language code (en/ta/hi/te/ml/kn)", req: 1 },
       ] },
-    "health-info": { title: "Health Info", cols: ["title", "category", "content"],
+    "health-info": { title: "Health Info", cols: ["title", "category", "language", "content"],
       fields: [
         { k: "title", l: "Title", req: 1 }, { k: "category", l: "Category" },
+        { k: "language", l: "Language code (en/ta/hi/te/ml/kn)", req: 1 },
         { k: "content", l: "Content", t: "textarea", req: 1 },
       ] },
     sources: { title: "Sources", cols: ["name", "url"],

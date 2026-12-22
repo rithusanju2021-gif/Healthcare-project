@@ -1,10 +1,9 @@
 /* ==========================================================================
-   diseases.js — searchable disease directory (GET /api/diseases, GET /api/disease/{id}).
-   If the backend cannot be reached, a clearly labelled built-in English reference
-   list is shown instead, so the page stays useful. It is never presented as live data.
+   diseases.js — Health Awareness Library: searchable diseases directory
+   + verified public health education articles from GET /api/health-info.
    ========================================================================== */
 (() => {
-  const { $, esc, toast, openModal } = PHC;
+  const { $, $$, esc, toast, openModal } = PHC;
 
   /* Built-in reference (English only). Used ONLY when the API is unreachable. */
   const REFERENCE = [
@@ -19,10 +18,10 @@
       prevention: ["Remove stagnant water around the home", "Use repellent and protective clothing", "Use screens or nets, especially in the daytime"] },
     { id: "diabetes", name: "Diabetes", category: "Non-communicable", description: "A long-term condition in which blood sugar stays too high.",
       symptoms: ["Increased thirst and frequent urination", "Tiredness and blurred vision", "Slow-healing wounds", "Unexplained weight loss"],
-      prevention: ["Keep a healthy body weight", "Be active most days of the week", "Choose whole foods and limit sugary drinks", "Get regular blood sugar screening, especially with a family history"] },
+      prevention: ["Keep a healthy body weight", "Be active most days of the week", "Choose whole foods and limit sugary drinks", "Get regular blood sugar screening"] },
     { id: "hypertension", name: "Hypertension", category: "Non-communicable", description: "High blood pressure, often called a silent condition because it may cause no symptoms.",
       symptoms: ["Often none", "Headaches or dizziness in some people", "Very high readings can cause chest pain or breathlessness"],
-      prevention: ["Reduce salt in food", "Stay physically active and keep a healthy weight", "Avoid tobacco and limit alcohol", "Have blood pressure checked regularly"] },
+      prevention: ["Reduce salt in food", "Stay physically active", "Avoid tobacco and limit alcohol", "Have blood pressure checked regularly"] },
     { id: "tuberculosis", name: "Tuberculosis", category: "Respiratory", description: "A bacterial infection that mainly affects the lungs and spreads through the air.",
       symptoms: ["Cough lasting more than two weeks", "Fever and night sweats", "Weight loss", "Blood in sputum"],
       prevention: ["Get tested if a cough lasts more than two weeks", "Complete the full course of treatment", "Cover coughs and keep rooms ventilated", "BCG vaccination for infants"] },
@@ -41,11 +40,27 @@
   ];
 
   const grid = $("#diseaseGrid"), searchEl = $("#diseaseSearch"), filterEl = $("#categoryFilters"), countEl = $("#resultCount"), banner = $("#sourceBanner");
-  let diseases = [], category = "All", usingFallback = false;
+  const articleGrid = $("#articleGrid"), articleSearch = $("#articleSearch"), articleCatFilters = $("#articleCatFilters");
+  let diseases = [], articles = [], category = "All", articleCategory = "All", usingFallback = false;
 
   const asList = v => Array.isArray(v) ? v : (typeof v === "string" && v ? v.split(/\r?\n/).filter(Boolean) : []);
   const norm = d => ({ ...d, symptoms: asList(d.symptoms), prevention: asList(d.prevention) });
+  const fmtBody = text => esc(text || "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
 
+  /* ---------- Tabs ---------- */
+  function switchTab(tab) {
+    $$("[data-lib-tab]").forEach(t => {
+      const active = t.dataset.libTab === tab;
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", active);
+    });
+    $("#diseasesPanel").hidden = tab !== "diseases";
+    $("#articlesPanel").hidden = tab !== "articles";
+    if (tab === "articles" && !articles.length) loadArticles();
+  }
+  $$("[data-lib-tab]").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.libTab)));
+
+  /* ---------- Diseases ---------- */
   function skeletons() { grid.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton" aria-hidden="true"></div>').join(""); grid.setAttribute("aria-busy", "true"); }
 
   async function load() {
@@ -76,13 +91,38 @@
     $("#emptyState").hidden = shown.length > 0;
     grid.innerHTML = shown.map(d => `<article class="card disease-card">
       <div><p class="sub">${esc(d.category || "General")}</p><h3>${esc(d.name)}</h3></div>
-      <p>${esc(d.description)}</p>
-      <div><strong style="font-size:.88rem">Common symptoms</strong><ul>${d.symptoms.slice(0, 3).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>
-      <div><strong style="font-size:.88rem">Prevention</strong><ul>${d.prevention.slice(0, 2).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>
+      <p class="muted" style="font-size:.94rem">${esc(d.description)}</p>
+      <div><strong style="font-size:.86rem">Common symptoms</strong><ul>${d.symptoms.slice(0, 3).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>
+      <div><strong style="font-size:.86rem">Prevention</strong><ul>${d.prevention.slice(0, 2).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>
       <button class="btn btn-secondary btn-sm" type="button" data-id="${esc(d.id)}">Learn more about ${esc(d.name)}</button></article>`).join("");
   }
 
-  /* ---------- Detail modal ---------- */
+  /* ---------- Health Education Articles ---------- */
+  async function loadArticles() {
+    articleGrid.innerHTML = Array.from({ length: 3 }, () => '<div class="skeleton" style="height:180px" aria-hidden="true"></div>').join("");
+    try {
+      const res = await Api.healthInfo({ lang: Lang.current });
+      articles = res.articles || res.items || [];
+      const cats = ["All", ...new Set(articles.map(a => a.category).filter(Boolean))];
+      articleCatFilters.innerHTML = cats.map(c => `<button type="button" class="chip" aria-pressed="${c === articleCategory}" data-acat="${esc(c)}">${esc(c)}</button>`).join("");
+      renderArticles();
+    } catch (err) {
+      articleGrid.innerHTML = `<div class="alert alert-warning" style="grid-column:1/-1"><i class="fa-solid fa-plug-circle-xmark"></i><span>${esc(err.message)}</span></div>`;
+    }
+  }
+
+  function renderArticles() {
+    const q = articleSearch.value.trim().toLowerCase();
+    const shown = articles.filter(a => (articleCategory === "All" || a.category === articleCategory) &&
+      (!q || `${a.title} ${a.category} ${a.content}`.toLowerCase().includes(q)));
+    $("#articleEmpty").hidden = shown.length > 0;
+    articleGrid.innerHTML = shown.map(a => `<article class="card disease-card">
+      <div><p class="sub">${esc(a.category || "Guide")}</p><h3>${esc(a.title)}</h3></div>
+      <p class="muted" style="font-size:.93rem">${esc((a.content || "").replace(/\*\*/g, "").slice(0, 175))}…</p>
+      <button class="btn btn-secondary btn-sm" type="button" data-article-id="${esc(a.id)}">Read guide</button></article>`).join("");
+  }
+
+  /* ---------- Detail Modal ---------- */
   const modal = $("#diseaseModal");
   function fillModal(d) {
     $("#modalTitle").textContent = d.name; $("#modalCategory").textContent = d.category || "General";
@@ -98,10 +138,20 @@
     const base = diseases.find(d => String(d.id) === String(id)); if (!base) return;
     fillModal(base); openModal(modal);
     if (usingFallback) return;
-    try {                                         // enrich with full details from the backend
+    try {
       const res = await Api.disease(base.id, { lang: Lang.current });
       if (res.disease && !modal.hidden) fillModal(norm({ ...base, ...res.disease }));
     } catch (err) { toast("Showing summary only: " + err.message, "error"); }
+  }
+  function openArticle(id) {
+    const a = articles.find(x => String(x.id) === String(id)); if (!a) return;
+    $("#modalTitle").textContent = a.title;
+    $("#modalCategory").textContent = a.category || "Health Guide";
+    $("#modalBody").innerHTML = `<div style="line-height:1.7">${fmtBody(a.content)}</div>
+      ${a.source ? `<p class="hint" style="margin-top:1rem">Source: <a href="${esc(a.source.url)}" target="_blank" rel="noopener noreferrer">${esc(a.source.name)}</a></p>` : ""}
+      <p class="hint" style="margin-top:.75rem">General public health awareness information only, not medical advice.</p>`;
+    $("#askBot").href = "chatbot.html?q=" + encodeURIComponent("Tell me more about " + a.title);
+    openModal(modal);
   }
 
   /* ---------- Events ---------- */
@@ -110,8 +160,21 @@
   grid.addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) openDetail(b.dataset.id); });
   $("#clearSearch").addEventListener("click", () => { searchEl.value = ""; category = "All"; buildFilters(); render(); searchEl.focus(); });
   $("#retryLoad").addEventListener("click", load);
-  document.addEventListener("langchange", load);
 
-  const q = new URLSearchParams(location.search).get("q"); if (q) searchEl.value = q;
+  articleSearch.addEventListener("input", renderArticles);
+  articleCatFilters.addEventListener("click", e => {
+    const b = e.target.closest("[data-acat]"); if (!b) return;
+    articleCategory = b.dataset.acat;
+    $$("[data-acat]", articleCatFilters).forEach(x => x.setAttribute("aria-pressed", x.dataset.acat === articleCategory));
+    renderArticles();
+  });
+  articleGrid.addEventListener("click", e => { const b = e.target.closest("[data-article-id]"); if (b) openArticle(b.dataset.articleId); });
+
+  document.addEventListener("langchange", () => { load(); if (!$("#articlesPanel").hidden) loadArticles(); });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("q")) searchEl.value = params.get("q");
+  if (params.get("cat")) category = params.get("cat");
   load();
+  if (params.get("tab") === "articles") switchTab("articles");
 })();

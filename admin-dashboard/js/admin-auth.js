@@ -54,7 +54,7 @@
 
     try {
       const res = await AdminApi.login({ email, password });
-      AdminApi.setSession(res.token, res.admin);
+      AdminApi.setSession(res.token, res.admin, res.refresh_token || null);
       location.replace("index.html");
     } catch (err) {
       showError(err.message || "Invalid administrator credentials.");

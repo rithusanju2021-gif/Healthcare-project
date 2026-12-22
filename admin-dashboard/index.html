@@ -119,6 +119,15 @@
 
         <!-- Usage & Languages -->
         <section id="sec-analytics" class="section">
+          <div class="panel-toolbar">
+            <label for="analyticsDaysFilter">Daily trend &amp; language window:</label>
+            <select id="analyticsDaysFilter" class="select-sm">
+              <option value="7">Last 7 days</option>
+              <option value="14" selected>Last 14 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </div>
           <div class="kpi-grid" id="analyticsKpis"></div>
           <div class="grid-2">
             <div class="panel">

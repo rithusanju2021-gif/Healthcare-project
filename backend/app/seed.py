@@ -629,6 +629,64 @@ HEALTH_INFO_SEED = [
         ),
         "source_key": "mohfw",
     },
+    {
+        "title": "Balanced Nutrition & Healthy Lifestyle",
+        "category": "Lifestyle & Nutrition",
+        "language": "en",
+        "content": (
+            "Eating a balanced diet rich in vegetables, fruits, pulses, whole grains, and nuts while limiting salt, "
+            "free sugars, and ultra-processed foods lowers the risk of diabetes, hypertension, and heart disease. "
+            "Adults should aim for at least 150 minutes of moderate physical activity per week (such as brisk walking), "
+            "7–9 hours of regular sleep, and avoiding tobacco and harmful alcohol use."
+        ),
+        "source_key": "who_diabetes",
+    },
+    {
+        "title": "Immunization & Vaccination Awareness",
+        "category": "Vaccination",
+        "language": "en",
+        "content": (
+            "Vaccines train the immune system to protect against serious diseases before exposure. "
+            "Follow India's Universal Immunization Programme schedule for infants and children (including BCG for TB "
+            "prevention, polio, measles, and hepatitis vaccines), keep your immunization card safe, and ask your "
+            "doctor about adult vaccinations such as seasonal influenza, typhoid, or hepatitis boosters."
+        ),
+        "source_key": "mohfw",
+    },
+    {
+        "title": "Preventing Mosquito Breeding at Home",
+        "category": "Vector Control",
+        "language": "en",
+        "content": (
+            "Dengue, malaria, and chikungunya spread through mosquito bites. Every week, empty and scrub water-holding "
+            "containers (coolers, flowerpots, buckets, pet bowls), keep overhead tanks tightly covered, clear roof gutters, "
+            "and dispose of unused tyres or bottles. Use screens, repellents, and insecticide-treated bed nets for protection."
+        ),
+        "source_key": "ncvbdc",
+    },
+    {
+        "title": "Regular Health Screening & Early Detection",
+        "category": "Screening",
+        "language": "en",
+        "content": (
+            "Conditions like hypertension and type 2 diabetes often have few or no early symptoms. Regular blood pressure "
+            "and blood sugar screening at a clinic or Ayushman Arogya Mandir helps catch changes early when lifestyle steps "
+            "and medical care are most effective. Also seek prompt testing for any cough lasting over two weeks."
+        ),
+        "source_key": "who_hypertension",
+    },
+    {
+        "title": "Mental Well-Being & When to Seek Support",
+        "category": "Mental Health",
+        "language": "en",
+        "content": (
+            "Caring for mental health is just as important as physical health. Regular sleep, physical activity, "
+            "staying connected with trusted family or friends, and managing stress constructively help build resilience. "
+            "If you or someone close is feeling overwhelmed, persistently sad, or thinking about self-harm, reach out "
+            "to India's free 24x7 Tele-MANAS helpline at **14416** or **1-800-891-4416**, or speak with a healthcare professional."
+        ),
+        "source_key": "mohfw",
+    },
 ]
 
 

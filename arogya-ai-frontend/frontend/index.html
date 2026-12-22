@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Home · Arogya AI</title>
-  <meta name="description" content="AI-based public health chatbot for disease awareness in English, Tamil, Hindi, Telugu, Malayalam and Kannada.">
+  <title>Arogya AI · Public Health Awareness Platform</title>
+  <meta name="description" content="AI-powered public health chatbot for disease awareness, prevention, hygiene, vaccination, and nutrition in English, Tamil, Hindi, Telugu, Malayalam and Kannada.">
   <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
@@ -16,62 +16,84 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <h1 data-i18n="hero.title">Your AI-Powered Public Health Awareness Assistant</h1>
+          <span class="eyebrow"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> Trusted Public Health Awareness</span>
+          <h1 style="margin-top:.85rem" data-i18n="hero.title">Your AI-Powered Public Health Awareness Assistant</h1>
           <p class="lead" data-i18n="hero.subtitle">Learn about diseases, understand symptoms, discover prevention methods and access reliable health information in your preferred language.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="chatbot.html"><i class="fa-solid fa-comment-medical" aria-hidden="true"></i> <span data-i18n="hero.start">Start Chatting</span></a>
-            <a class="btn btn-secondary" href="diseases.html" data-i18n="hero.explore">Explore Diseases</a>
+            <a class="btn btn-secondary" href="diseases.html"><i class="fa-solid fa-book-medical" aria-hidden="true"></i> Health Library</a>
           </div>
-          <p class="hero-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Awareness information only. Not a diagnosis, and not a replacement for a doctor.</span></p>
+          <p class="hero-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>General public health awareness only — never a diagnosis, prescription, or replacement for a doctor.</span></p>
+          <div class="trust-strip">
+            <span><i class="fa-solid fa-globe" aria-hidden="true"></i> 6 Indian Languages</span>
+            <span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> WHO &amp; MoHFW Sources</span>
+            <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Private &amp; Secure</span>
+          </div>
         </div>
-        <img src="assets/images/hero-illustration.svg" width="520" height="440" alt="Illustration of a phone showing a chat with a health assistant, surrounded by a shield, a water drop and a leaf">
+        <img src="assets/images/hero-illustration.svg" width="540" height="460" alt="Illustration of the Arogya AI public health chat assistant with medical shield, pulse monitor, and verified guidance badges">
       </div>
     </section>
 
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head"><h2 data-i18n="sec.features">Features</h2><p>Built for people who want clear, trustworthy answers about common diseases without medical jargon.</p></div>
+        <div class="section-head">
+          <span class="eyebrow blue">Platform Capabilities</span>
+          <h2 style="margin-top:.65rem" data-i18n="sec.features">Features</h2>
+          <p>Built for communities who want clear, verified, jargon-free guidance on common diseases and everyday prevention.</p>
+        </div>
         <div class="grid grid-3">
-          <article class="card"><div class="icon-tile"><i class="fa-solid fa-robot" aria-hidden="true"></i></div><h3>AI-powered assistance</h3><p class="muted">Ask in your own words and get a plain-language explanation of symptoms, causes and prevention.</p></article>
-          <article class="card"><div class="icon-tile teal"><i class="fa-solid fa-language" aria-hidden="true"></i></div><h3>Multilingual support</h3><p class="muted">Use English, Tamil, Hindi, Telugu, Malayalam or Kannada, for both the interface and the answers.</p></article>
-          <article class="card"><div class="icon-tile amber"><i class="fa-solid fa-virus" aria-hidden="true"></i></div><h3>Disease awareness</h3><p class="muted">Browse a searchable directory of common diseases with symptoms and prevention steps.</p></article>
-          <article class="card"><div class="icon-tile green"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i></div><h3>Prevention guidance</h3><p class="muted">Practical habits for water, food, mosquito control, hygiene and vaccination.</p></article>
-          <article class="card"><div class="icon-tile"><i class="fa-solid fa-microphone" aria-hidden="true"></i></div><h3>Voice interaction</h3><p class="muted">Speak your question and listen to the reply, where your browser supports it.</p></article>
-          <article class="card"><div class="icon-tile teal"><i class="fa-solid fa-book-medical" aria-hidden="true"></i></div><h3>Reliable information</h3><p class="muted">Answers can list their sources, and the chatbot says clearly when you should see a doctor.</p></article>
+          <article class="card"><div class="icon-tile"><i class="fa-solid fa-robot" aria-hidden="true"></i></div><h3>Hybrid AI + Local NLP</h3><p class="muted">Combines TF-IDF retrieval over verified health records with optional Gemini or OpenAI reasoning and automatic offline NLP fallback.</p></article>
+          <article class="card"><div class="icon-tile cyan"><i class="fa-solid fa-language" aria-hidden="true"></i></div><h3>Six-Language Access</h3><p class="muted">Interface and health guidance in English, Tamil, Hindi, Telugu, Malayalam, and Kannada with automatic script detection.</p></article>
+          <article class="card"><div class="icon-tile amber"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div><h3>Emergency Safety Alerts</h3><p class="muted">Detects urgent red-flag symptoms and immediately advises calling 112 / 108 or visiting the nearest hospital.</p></article>
+          <article class="card"><div class="icon-tile green"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div><h3>Verified Health Library</h3><p class="muted">Browse 10 common diseases plus education guides on nutrition, hygiene, vaccination, screening, and vector control.</p></article>
+          <article class="card"><div class="icon-tile"><i class="fa-solid fa-microphone" aria-hidden="true"></i></div><h3>Voice Input &amp; Read-Aloud</h3><p class="muted">Ask questions using your microphone and listen to answers aloud in supported modern browsers.</p></article>
+          <article class="card"><div class="icon-tile cyan"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></div><h3>Private Account &amp; History</h3><p class="muted">Independent email or mobile OTP authentication, encrypted passwords, and strictly private conversation history.</p></article>
         </div>
       </div>
     </section>
 
     <section class="section section-alt" id="popular">
       <div class="container">
-        <div class="row-between"><div class="section-head" style="margin:0"><h2 data-i18n="sec.diseases">Popular diseases</h2></div>
-          <a class="btn btn-secondary btn-sm" href="diseases.html" data-i18n="hero.explore">Explore Diseases</a></div>
+        <div class="row-between">
+          <div class="section-head" style="margin:0">
+            <span class="eyebrow">Health Awareness Library</span>
+            <h2 style="margin-top:.6rem" data-i18n="sec.diseases">Popular diseases</h2>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="diseases.html" data-i18n="hero.explore">Explore Diseases</a>
+        </div>
         <div class="grid grid-3">
-          <a class="card link-card" href="diseases.html?q=Dengue"><div class="icon-tile amber"><i class="fa-solid fa-bug" aria-hidden="true"></i></div><h3>Dengue</h3><p class="muted">Spread by daytime-biting mosquitoes. Know the warning signs.</p></a>
-          <a class="card link-card" href="diseases.html?q=Malaria"><div class="icon-tile amber"><i class="fa-solid fa-bug" aria-hidden="true"></i></div><h3>Malaria</h3><p class="muted">A parasite carried by night-biting mosquitoes. Nets and early testing help.</p></a>
-          <a class="card link-card" href="diseases.html?q=Diabetes"><div class="icon-tile"><i class="fa-solid fa-droplet" aria-hidden="true"></i></div><h3>Diabetes</h3><p class="muted">A long-term condition that screening and lifestyle can often catch or delay.</p></a>
-          <a class="card link-card" href="diseases.html?q=Hypertension"><div class="icon-tile red"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></div><h3>Hypertension</h3><p class="muted">High blood pressure often has no symptoms, so regular checks matter.</p></a>
-          <a class="card link-card" href="diseases.html?q=Tuberculosis"><div class="icon-tile teal"><i class="fa-solid fa-lungs" aria-hidden="true"></i></div><h3>Tuberculosis</h3><p class="muted">A cough lasting more than two weeks needs testing. TB is curable.</p></a>
-          <a class="card link-card" href="diseases.html?q=Typhoid"><div class="icon-tile green"><i class="fa-solid fa-glass-water" aria-hidden="true"></i></div><h3>Typhoid</h3><p class="muted">Linked to unsafe food and water. Hygiene and vaccination protect you.</p></a>
+          <a class="card link-card" href="diseases.html?q=Dengue"><div class="icon-tile amber"><i class="fa-solid fa-bug" aria-hidden="true"></i></div><h3>Dengue</h3><p class="muted">Spread by daytime-biting Aedes mosquitoes. Know symptoms and warning signs.</p></a>
+          <a class="card link-card" href="diseases.html?q=Malaria"><div class="icon-tile amber"><i class="fa-solid fa-bug" aria-hidden="true"></i></div><h3>Malaria</h3><p class="muted">Parasitic fever spread by night-biting mosquitoes. Nets and early testing protect.</p></a>
+          <a class="card link-card" href="diseases.html?q=Diabetes"><div class="icon-tile"><i class="fa-solid fa-droplet" aria-hidden="true"></i></div><h3>Diabetes</h3><p class="muted">A long-term condition where regular screening and lifestyle habits matter.</p></a>
+          <a class="card link-card" href="diseases.html?q=Hypertension"><div class="icon-tile red"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></div><h3>Hypertension</h3><p class="muted">Often silent with no symptoms — regular blood pressure checks save lives.</p></a>
+          <a class="card link-card" href="diseases.html?q=Tuberculosis"><div class="icon-tile cyan"><i class="fa-solid fa-lungs" aria-hidden="true"></i></div><h3>Tuberculosis</h3><p class="muted">A cough lasting over two weeks needs testing. TB is preventable and curable.</p></a>
+          <a class="card link-card" href="diseases.html?q=Typhoid"><div class="icon-tile green"><i class="fa-solid fa-glass-water" aria-hidden="true"></i></div><h3>Typhoid</h3><p class="muted">Spread via unsafe food and water. Safe drinking water and hygiene protect.</p></a>
         </div>
       </div>
     </section>
 
     <section class="section" id="how">
       <div class="container">
-        <div class="section-head"><h2 data-i18n="sec.how">How it works</h2></div>
+        <div class="section-head">
+          <span class="eyebrow blue">Simple Workflow</span>
+          <h2 style="margin-top:.6rem" data-i18n="sec.how">How it works</h2>
+        </div>
         <ol class="steps">
-          <li><h3>Pick your language</h3><p class="muted">Choose from six languages in the header or in the chat.</p></li>
-          <li><h3>Ask a question</h3><p class="muted">Type it, tap a suggestion, or use the microphone.</p></li>
-          <li><h3>Read or listen</h3><p class="muted">Get an explanation you can copy or have read aloud.</p></li>
-          <li><h3>Know when to get care</h3><p class="muted">Serious symptoms trigger a prompt to contact emergency services.</p></li>
+          <li><h3>Pick your language</h3><p class="muted">Choose from six Indian languages in the top bar or inside the chat.</p></li>
+          <li><h3>Ask naturally</h3><p class="muted">Type your question, pick a topic card, or use voice input.</p></li>
+          <li><h3>Verified guidance</h3><p class="muted">Receive clear, structured awareness information with trusted references.</p></li>
+          <li><h3>Act safely</h3><p class="muted">Follow prevention advice and seek immediate care for warning signs.</p></li>
         </ol>
       </div>
     </section>
 
-    <section class="section section-alt" id="languages">
+    <section class="section section-tint" id="languages">
       <div class="container">
-        <div class="section-head"><h2 data-i18n="sec.languages">Supported languages</h2><p>Select a language to switch the interface now. The chatbot replies in the language you select.</p></div>
+        <div class="section-head">
+          <span class="eyebrow">Multilingual Support</span>
+          <h2 style="margin-top:.6rem" data-i18n="sec.languages">Supported languages</h2>
+          <p>Switch the interface language immediately. Chatbot responses match your selected or detected language.</p>
+        </div>
         <div class="chip-row">
           <button class="chip" type="button" data-set-lang="en">English</button>
           <button class="chip" type="button" data-set-lang="ta">தமிழ் · Tamil</button>
@@ -87,11 +109,24 @@
       <div class="container">
         <div class="section-head"><h2 data-i18n="sec.faq">Frequently asked questions</h2></div>
         <div class="faq">
-          <details><summary>Can the chatbot diagnose my illness?</summary><div>No. It shares general awareness information only. It cannot diagnose, treat or prescribe. See a qualified healthcare professional for medical advice.</div></details>
-          <details><summary>What should I do in an emergency?</summary><div>Call 112 (or 108 for an ambulance in India) or go to the nearest hospital. Do not wait for a chatbot reply. The chat shows an emergency notice when you describe serious symptoms.</div></details>
-          <details><summary>Which languages are supported?</summary><div>English, Tamil, Hindi, Telugu, Malayalam and Kannada. The interface labels change instantly, and the chatbot answers in the language you select.</div></details>
-          <details><summary>Is my conversation saved?</summary><div>Conversations are listed on this device. If you log in, the server can also keep your history so you can reopen or delete it on the History page.</div></details>
-          <details><summary>Can I use my voice?</summary><div>Yes, in browsers that support speech recognition and speech synthesis, such as recent Chrome and Edge. Typing always works as a fallback.</div></details>
+          <details><summary>Can the chatbot diagnose my illness or prescribe medicines?</summary><div>No. It shares general public health awareness information only. It cannot diagnose, prescribe medications, or recommend dosages. Always consult a qualified healthcare professional.</div></details>
+          <details><summary>What should I do in a medical emergency?</summary><div>Call <strong>112</strong> (or <strong>108</strong> for an ambulance in India) or go to the nearest hospital immediately. Do not wait for a chatbot reply.</div></details>
+          <details><summary>Can I sign in using either my email or mobile number?</summary><div>Yes. You can register with your name, email, and mobile number, and sign in independently with email/password, mobile/password, email OTP, or mobile OTP (when SMS/SMTP providers are enabled).</div></details>
+          <details><summary>Is my chat history kept private?</summary><div>Yes. Signed-in conversations are accessible only to your account. Ordinary users and unauthenticated visitors can never view another user's private chats.</div></details>
+          <details><summary>Does the chatbot work even without an external AI API key?</summary><div>Yes. Its local Python NLP engine retrieves verified disease, FAQ, and prevention information directly from the database whenever external AI APIs are unavailable.</div></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" style="padding-bottom:2rem">
+      <div class="cta-banner">
+        <div>
+          <h2>Ready to explore reliable public health guidance?</h2>
+          <p>Start a conversation instantly or create an account to keep your history and personalize your language preferences.</p>
+        </div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+          <a class="btn btn-white" href="chatbot.html"><i class="fa-solid fa-comment-medical" aria-hidden="true"></i> Open AI Chatbot</a>
+          <a class="btn btn-secondary" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)" href="register.html">Create Account</a>
         </div>
       </div>
     </section>

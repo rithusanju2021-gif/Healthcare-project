@@ -18,6 +18,7 @@ from app.auth_utils import (
     is_safe_http_url,
     json_error,
     revoke_current_session,
+    rotate_session_tokens,
     validate_email,
     validate_language,
 )
@@ -36,6 +37,7 @@ from app.models import (
     UsageDailyStat,
     User,
     UserFeedback,
+    UserSession,
     utcnow,
 )
 from app.routes.diseases import create_disease_record, find_disease, update_disease_record
@@ -122,7 +124,7 @@ def _compute_ai_performance(days: int | None = None) -> dict:
 
     total_events = len(logs)
     providers = {}
-    for prov in ("gemini", "openai"):
+    for prov in ("groq", "gemini", "openai"):
         p_logs = [l for l in logs if l.provider_attempted == prov]
         success = sum(1 for l in p_logs if l.status == "success")
         failure = sum(1 for l in p_logs if l.status == "failure")
@@ -136,9 +138,9 @@ def _compute_ai_performance(days: int | None = None) -> dict:
             "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
         }
 
-    total_ai_attempts = providers["gemini"]["attempts"] + providers["openai"]["attempts"]
-    total_ai_success = providers["gemini"]["success"] + providers["openai"]["success"]
-    total_ai_failure = providers["gemini"]["failure"] + providers["openai"]["failure"]
+    total_ai_attempts = sum(providers[p]["attempts"] for p in ("groq", "gemini", "openai"))
+    total_ai_success = sum(providers[p]["success"] for p in ("groq", "gemini", "openai"))
+    total_ai_failure = sum(providers[p]["failure"] for p in ("groq", "gemini", "openai"))
 
     nlp_direct = sum(1 for l in logs if l.engine == "nlp" and l.status == "success")
     nlp_fallback = sum(1 for l in logs if l.engine == "nlp" and l.status == "fallback")
@@ -299,7 +301,7 @@ def admin_login():
         return json_error("Invalid administrator credentials.", 401)
 
     user.admin_profile.last_login_at = utcnow()
-    raw_token, user_session = create_session_token(user, auth_scope="admin")
+    raw_token, raw_refresh, user_session = create_session_token(user, auth_scope="admin")
     session.clear()
     session.permanent = True
     session["session_token"] = raw_token
@@ -317,7 +319,42 @@ def admin_login():
             "success": True,
             "message": "Administrator login successful.",
             "token": raw_token,
+            "refresh_token": raw_refresh,
             "expires_at": user_session.expires_at.isoformat(),
+            "refresh_expires_at": user_session.refresh_expires_at.isoformat() if user_session.refresh_expires_at else None,
+            "admin": {
+                **user.to_dict(),
+                "title": user.admin_profile.title,
+                "permissions": user.admin_profile.permissions,
+                "last_login_at": user.admin_profile.to_dict()["last_login_at"],
+            },
+        }
+    )
+
+
+@admin_bp.post("/api/admin/refresh")
+@limiter.limit(_auth_limit)
+def admin_refresh():
+    data = get_json_body() or {}
+    raw_refresh = (data.get("refresh_token") or "").strip()
+    if not raw_refresh:
+        return json_error("Field 'refresh_token' is required.", 400)
+    rotated = rotate_session_tokens(raw_refresh, required_scope="admin")
+    if rotated is None:
+        return json_error("Invalid or expired admin refresh token.", 401)
+    new_access, new_refresh, user_session, user = rotated
+    if user.role != "admin" or user.admin_profile is None:
+        return json_error("Admin access revoked.", 403)
+    session.clear()
+    session.permanent = True
+    session["session_token"] = new_access
+    return jsonify(
+        {
+            "success": True,
+            "token": new_access,
+            "refresh_token": new_refresh,
+            "expires_at": user_session.expires_at.isoformat(),
+            "refresh_expires_at": user_session.refresh_expires_at.isoformat() if user_session.refresh_expires_at else None,
             "admin": {
                 **user.to_dict(),
                 "title": user.admin_profile.title,
@@ -388,27 +425,34 @@ def analytics():
     """Return daily, weekly, monthly usage trends, user growth, and 6-language breakdowns."""
     refresh_daily_stat()
     now = utcnow()
+    days_param = _safe_int_param("days", 14, 1, 180)
+    lookback = max(190, days_param + 1)
     user_msgs_180d = [
         r[0]
         for r in db.session.query(ChatMessage.created_at)
-        .filter(ChatMessage.role == "user", ChatMessage.created_at >= now - timedelta(days=190))
+        .filter(ChatMessage.role == "user", ChatMessage.created_at >= now - timedelta(days=lookback))
         .all()
     ]
     users_180d = [
         r[0]
         for r in db.session.query(User.created_at)
-        .filter(User.role == "user", User.created_at >= now - timedelta(days=190))
+        .filter(User.role == "user", User.created_at >= now - timedelta(days=lookback))
         .all()
     ]
     active_180d = [
         r[0]
         for r in db.session.query(User.last_active_at)
-        .filter(User.role == "user", User.last_active_at.isnot(None), User.last_active_at >= now - timedelta(days=190))
+        .filter(User.role == "user", User.last_active_at.isnot(None), User.last_active_at >= now - timedelta(days=lookback))
         .all()
     ]
 
     lang_rows = (
         db.session.query(ChatMessage.language, func.count(ChatMessage.id))
+        .filter(ChatMessage.role == "user", ChatMessage.created_at >= now - timedelta(days=days_param))
+        .group_by(ChatMessage.language)
+        .all()
+        if request.args.get("days")
+        else db.session.query(ChatMessage.language, func.count(ChatMessage.id))
         .filter_by(role="user")
         .group_by(ChatMessage.language)
         .all()
@@ -429,18 +473,19 @@ def analytics():
     return jsonify(
         {
             "success": True,
+            "days_window": days_param,
             "usage": {
-                "daily": _bucket_counts(user_msgs_180d, 14, "day"),
+                "daily": _bucket_counts(user_msgs_180d, days_param, "day"),
                 "weekly": _bucket_counts(user_msgs_180d, 8, "week"),
                 "monthly": _bucket_counts(user_msgs_180d, 6, "month"),
             },
             "registrations": {
-                "daily": _bucket_counts(users_180d, 14, "day"),
+                "daily": _bucket_counts(users_180d, days_param, "day"),
                 "weekly": _bucket_counts(users_180d, 8, "week"),
                 "monthly": _bucket_counts(users_180d, 6, "month"),
             },
             "active_users_trend": {
-                "daily": _bucket_counts(active_180d, 14, "day"),
+                "daily": _bucket_counts(active_180d, days_param, "day"),
             },
             "language_usage": language_stats,
             "daily_rollups": daily_rollups,
@@ -598,6 +643,55 @@ def list_users():
     items = [u.to_dict(include_stats=True, mask_contact=True) for u in users]
     log_admin_action(admin_user=admin_user, action="view_users", target_type="users", details={"count": len(items)})
     return jsonify({"success": True, "count": len(items), "users": items, "items": items})
+
+
+@admin_bp.get("/api/admin/users/<int:user_id>")
+@admin_required
+def get_user_detail(user_id: int):
+    target = db.session.get(User, user_id)
+    if target is None:
+        return json_error("User not found.", 404)
+    return jsonify({"success": True, "user": target.to_dict(include_stats=True, mask_contact=True)})
+
+
+@admin_bp.put("/api/admin/users/<int:user_id>/status")
+@admin_required
+def update_user_status(user_id: int):
+    """Activate or deactivate a user account. Prevents admin self-lockout and revokes sessions."""
+    admin_user = get_current_user()
+    target = db.session.get(User, user_id)
+    if target is None:
+        return json_error("User not found.", 404)
+    data = get_json_body()
+    if data is None or "is_active" not in data:
+        return json_error("Field 'is_active' (boolean) is required.", 400)
+    new_state = bool(data["is_active"])
+    if target.id == admin_user.id and not new_state:
+        return json_error("You cannot deactivate your own administrator account.", 400)
+    if target.role == "admin" and not admin_user.admin_profile.has_permission("all"):
+        return json_error("Only super-admins can modify another administrator's status.", 403)
+
+    target.is_active = new_state
+    revoked = 0
+    if not new_state:
+        revoked = UserSession.query.filter_by(user_id=target.id, revoked=False).update({"revoked": True})
+    db.session.commit()
+
+    log_admin_action(
+        admin_user=admin_user,
+        action="update_user_status",
+        target_type="user",
+        target_id=target.id,
+        reason=(data.get("reason") or "").strip()[:300],
+        details={"is_active": new_state, "revoked_sessions": revoked},
+    )
+    return jsonify(
+        {
+            "success": True,
+            "message": f"User account {'activated' if new_state else 'deactivated'}.",
+            "user": target.to_dict(include_stats=True, mask_contact=True),
+        }
+    )
 
 
 # ---------- Controlled, Privacy-Aware Conversation Moderation & Retention ----------

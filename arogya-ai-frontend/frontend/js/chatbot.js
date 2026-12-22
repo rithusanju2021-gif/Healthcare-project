@@ -1,7 +1,7 @@
 /* ==========================================================================
-   chatbot.js — chat workspace: conversations, sending, voice, copy, emergency notice.
-   Answers always come from POST /api/chat. If the call fails, an error is shown;
-   no answer is ever fabricated on the client.
+   chatbot.js — Premium chat workspace with live SSE streaming (Groq),
+   fallback to POST /api/chat, MedlinePlus + WHO/MoHFW source badges,
+   duplicate-submission protection, retry, voice, copy, ratings & history.
    ========================================================================== */
 (() => {
   const { $, esc, toast, store, fmtDate, fmtTime, confirmDialog } = PHC;
@@ -11,7 +11,6 @@
   const list = $("#chatList"), sidebar = $("#chatSidebar"), scrim = $("#sidebarScrim");
   const emergencyBox = $("#emergency"), titleEl = $("#chatTitle");
 
-  /* Phrases (several languages) that trigger the emergency notice before any answer arrives */
   const EMERGENCY_RE = new RegExp([
     "chest pain", "can'?t breathe", "cannot breathe", "difficulty breathing", "trouble breathing", "shortness of breath", "not breathing",
     "unconscious", "passed out", "fainted", "seizure", "convulsion", "severe bleeding", "bleeding heavily", "vomiting blood", "coughing (up )?blood",
@@ -19,38 +18,73 @@
     "நெஞ்சு வலி", "மூச்சு விட", "சுயநினைவ", "सीने में दर्द", "सांस लेने में", "बेहोश", "ఛాతీ నొప్పి", "శ్వాస", "നെഞ്ചുവേദന", "ശ്വാസം മുട്ട", "ಎದೆ ನೋವು", "ಉಸಿರಾಟ"
   ].join("|"), "i");
 
-  const SUGGESTIONS = ["What is dengue?", "How can I prevent malaria?", "What are the symptoms of diabetes?", "How can I prevent mosquito breeding?", "What are the warning signs of dehydration?"];
+  const SUGGESTIONS = [
+    "What are the symptoms and warning signs of dengue?",
+    "How can I manage diabetes risk through lifestyle?",
+    "What is the difference between malaria and dengue?",
+    "Share balanced nutrition and daily hygiene tips",
+    "How can I support my mental wellness naturally?",
+    "Why is childhood vaccination important?",
+  ];
 
-  let chat = null, busy = false, lastUserText = "", speakingBtn = null;
+  let chat = null, busy = false, lastSentSig = "", lastSentAt = 0, speakingBtn = null;
 
   const newId = () => "session_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const blankChat = () => ({ id: newId(), title: "New chat", updated: new Date().toISOString(), messages: [] });
 
-  /* ---------- Safe, minimal formatting for replies: **bold**, "- " lists, line breaks ---------- */
+  /* ---------- Safe markdown formatter: **bold**, *italic*, headings, lists ---------- */
   function fmt(text) {
-    const lines = esc(text).split(/\n/); let html = "", inList = false;
+    const lines = esc(text || "").split(/\n/);
+    let html = "", inList = false;
     for (const raw of lines) {
-      const line = raw.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      let line = raw
+        .replace(/^#{1,4}\s+(.*)$/, "<strong>$1</strong>")
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
       const m = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
-      if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${m[1]}</li>`; }
-      else { if (inList) { html += "</ul>"; inList = false; } if (line.trim()) html += `<p>${line}</p>`; }
+      if (m) {
+        if (!inList) { html += "<ul>"; inList = true; }
+        html += `<li>${m[1]}</li>`;
+      } else {
+        if (inList) { html += "</ul>"; inList = false; }
+        if (line.trim()) html += `<p>${line}</p>`;
+      }
     }
     return html + (inList ? "</ul>" : "");
+  }
+
+  function sourcesHtml(sources) {
+    if (!Array.isArray(sources) || !sources.length) return "";
+    const links = sources.map(s => {
+      if (typeof s === "string") return `<span class="badge muted">${esc(s)}</span>`;
+      const label = esc(s.title || s.name || s.url || "Reference");
+      const isMp = s.source_type === "medlineplus";
+      const tag = isMp ? "MedlinePlus" : "DB Ref";
+      const cls = isMp ? "badge" : "badge blue";
+      return s.url
+        ? `<a class="${cls}" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${tag}: ${label}</a>`
+        : `<span class="${cls}">${label}</span>`;
+    }).join(" ");
+    return `<div class="sources"><strong style="display:block;margin-bottom:.35rem">Sources &amp; references:</strong><div style="display:flex;flex-wrap:wrap;gap:.35rem">${links}</div></div>`;
+  }
+
+  function engineBadge(m) {
+    if (!m.engine || m.engine === "user") return "";
+    const labelMap = { groq: "Groq AI", gemini: "Gemini AI", openai: "OpenAI", nlp: "Verified Local NLP", safety: "Safety Alert" };
+    return `<span class="badge muted" style="font-size:.7rem;padding:.08rem .45rem">${esc(labelMap[m.engine] || m.engine)}</span>`;
   }
 
   /* ---------- Rendering ---------- */
   function msgHtml(m) {
     const isUser = m.role === "user";
-    const sources = (m.sources || []).length
-      ? `<div class="sources"><strong>Sources:</strong> ${m.sources.map(s => typeof s === "string" ? esc(s)
-          : (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>` : esc(s.title || s.name || ""))).join(", ")}</div>` : "";
     const rateBtns = isUser ? "" : `<span class="rate-inline" aria-label="Rate this response" data-mid="${esc(m.message_id || "")}">
-      ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="rate" data-rating="${n}" aria-label="Rate ${n} out of 5" style="padding:0 3px;font-size:.82rem">☆</button>`).join("")}
+      ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="rate" data-rating="${n}" aria-label="Rate ${n} out of 5">☆</button>`).join("")}
     </span>`;
     return `<div class="msg ${isUser ? "msg-user" : "msg-ai"}">
       <div class="avatar" aria-hidden="true"><i class="fa-solid ${isUser ? "fa-user" : "fa-heart-pulse"}"></i></div>
-      <div class="msg-body"><div class="bubble">${isUser ? `<p>${esc(m.text)}</p>` : fmt(m.text)}${sources}</div>
+      <div class="msg-body"><div class="bubble">${isUser ? `<p>${esc(m.text)}</p>` : fmt(m.text)}${sourcesHtml(m.sources)}</div>
         <div class="msg-meta"><time datetime="${esc(m.time)}">${fmtTime(m.time)}</time>
+        ${engineBadge(m)}
         ${isUser ? "" : `<button type="button" data-act="copy" aria-label="Copy response"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy</button>
         ${Voice.canSpeak ? `<button type="button" data-act="speak" aria-label="Read response aloud"><i class="fa-solid fa-volume-high" aria-hidden="true"></i> Listen</button>` : ""}
         ${rateBtns}`}
@@ -58,7 +92,8 @@
   }
   function appendMsg(m) {
     inner.insertAdjacentHTML("beforeend", msgHtml(m));
-    const el = inner.lastElementChild; el._text = m.text;
+    const el = inner.lastElementChild;
+    el._text = m.text;
     scroller.scrollTop = scroller.scrollHeight;
     return el;
   }
@@ -82,12 +117,13 @@
   function openChat(c) { stopAll(); chat = c; hideEmergency(); renderChat(); renderSidebar(); closeSidebar(); }
   function startNew() { stopAll(); openChat(blankChat()); input.focus(); }
 
-  function showTyping() {
-    inner.insertAdjacentHTML("beforeend", `<div class="msg msg-ai" id="typingRow"><div class="avatar" aria-hidden="true"><i class="fa-solid fa-heart-pulse"></i></div>
-      <div class="msg-body"><div class="bubble"><span class="typing" role="status" aria-label="Assistant is typing"><span></span><span></span><span></span></span></div></div></div>`);
+  function createStreamingRow() {
+    inner.insertAdjacentHTML("beforeend", `<div class="msg msg-ai" id="streamRow"><div class="avatar" aria-hidden="true"><i class="fa-solid fa-heart-pulse"></i></div>
+      <div class="msg-body"><div class="bubble" id="streamBubble"><span class="typing" role="status" aria-label="Assistant is thinking"><span></span><span></span><span></span></span></div></div></div>`);
     scroller.scrollTop = scroller.scrollHeight;
+    return $("#streamRow");
   }
-  const hideTyping = () => { const t = $("#typingRow"); t && t.remove(); };
+  const removeStreamRow = () => { const r = $("#streamRow"); r && r.remove(); };
 
   function showEmergency() { emergencyBox.hidden = false; emergencyBox.querySelector("span").textContent = Lang.t("emergency"); }
   function hideEmergency() { emergencyBox.hidden = true; }
@@ -104,29 +140,93 @@
   async function send(raw) {
     const text = (raw || "").trim();
     if (!text || busy) return;
-    busy = true; sendBtn.disabled = true; lastUserText = text;
+
+    // Duplicate-submission protection within 1.5s window
+    const sig = `${chat.id}|${text}`;
+    const now = Date.now();
+    if (sig === lastSentSig && (now - lastSentAt) < 1500) return;
+    lastSentSig = sig;
+    lastSentAt = now;
+
+    busy = true;
+    sendBtn.disabled = true;
     $("#errorRow") && $("#errorRow").remove();
-    hideEmergency(); if (EMERGENCY_RE.test(text)) showEmergency();
+    hideEmergency();
+    if (EMERGENCY_RE.test(text)) showEmergency();
     welcome.hidden = true;
 
     const userMsg = { role: "user", text, time: new Date().toISOString() };
     chat.messages.push(userMsg);
     if (chat.messages.length === 1) chat.title = text.length > 42 ? text.slice(0, 42) + "…" : text;
-    persist(); appendMsg(userMsg); titleEl.textContent = chat.title;
-    input.value = ""; autosize(); showTyping();
+    persist();
+    appendMsg(userMsg);
+    titleEl.textContent = chat.title;
+    input.value = "";
+    autosize();
+
+    const streamRow = createStreamingRow();
+    const streamBubble = $("#streamBubble");
+    let streamedText = "";
+    let finalRes = null;
+
+    const payload = { message: text, language: Lang.current, session_id: chat.id };
 
     try {
-      const res = await Api.chat({ message: text, language: Lang.current, session_id: chat.id });
-      if (typeof res.reply !== "string" || !res.reply.trim()) throw new Api.ApiError("The server returned an empty reply.");
-      hideTyping();
-      const aiMsg = { role: "ai", text: res.reply, time: new Date().toISOString(), message_id: res.message_id || null, sources: Array.isArray(res.sources) ? res.sources : [] };
-      chat.messages.push(aiMsg); persist(); appendMsg(aiMsg);
-      if (res.emergency) showEmergency();
-    } catch (err) {
-      hideTyping(); showError(err, text);
-    } finally {
-      busy = false; sendBtn.disabled = false; input.focus();
+      finalRes = await Api.chatStream(payload, {
+        onMeta: meta => {
+          if (meta && meta.emergency) showEmergency();
+        },
+        onDelta: chunk => {
+          if (!chunk) return;
+          streamedText += chunk;
+          streamBubble.innerHTML = fmt(streamedText);
+          scroller.scrollTop = scroller.scrollHeight;
+        },
+      });
+    } catch (streamErr) {
+      // Fallback cleanly to standard JSON /api/chat if SSE is blocked by a proxy
+      if (!streamedText && streamErr.kind !== "unauthorized" && streamErr.status !== 403 && streamErr.status !== 400) {
+        try {
+          finalRes = await Api.chat(payload);
+        } catch (err2) {
+          removeStreamRow();
+          showError(err2, text);
+          busy = false;
+          sendBtn.disabled = false;
+          input.focus();
+          return;
+        }
+      } else {
+        removeStreamRow();
+        showError(streamErr, text);
+        busy = false;
+        sendBtn.disabled = false;
+        input.focus();
+        return;
+      }
     }
+
+    removeStreamRow();
+    if (!finalRes || typeof finalRes.reply !== "string" || !finalRes.reply.trim()) {
+      showError(new Api.ApiError("The server returned an empty reply."), text);
+    } else {
+      const aiMsg = {
+        role: "ai",
+        text: finalRes.reply,
+        time: new Date().toISOString(),
+        message_id: finalRes.message_id || null,
+        engine: finalRes.engine || "nlp",
+        sources: Array.isArray(finalRes.sources) ? finalRes.sources : [],
+      };
+      chat.messages.push(aiMsg);
+      persist();
+      appendMsg(aiMsg);
+      if (finalRes.emergency) showEmergency();
+    }
+
+    busy = false;
+    sendBtn.disabled = false;
+    input.focus();
   }
 
   /* ---------- Voice ---------- */
@@ -163,7 +263,17 @@
     if (sug) { send(sug.dataset.q); return; }
     const btn = e.target.closest("[data-act]"); if (!btn) return;
     const row = btn.closest(".msg");
-    if (btn.dataset.act === "retry") { const t = btn.closest("#errorRow").dataset.text; $("#errorRow").remove(); chat.messages.pop(); persist(); inner.lastElementChild && inner.lastElementChild.remove(); send(t); }
+    if (btn.dataset.act === "retry") {
+      const errEl = btn.closest("#errorRow");
+      const t = errEl.dataset.text;
+      errEl.remove();
+      if (chat.messages.length && chat.messages[chat.messages.length - 1].role === "user") {
+        chat.messages.pop();
+        persist();
+        inner.lastElementChild && inner.lastElementChild.remove();
+      }
+      send(t);
+    }
     if (btn.dataset.act === "copy") {
       try { await navigator.clipboard.writeText(row._text); toast("Response copied", "success"); }
       catch { toast("Copy failed. Select the text and copy it manually.", "error"); }
@@ -190,8 +300,10 @@
     const li = e.target.closest(".chat-list-item"); if (!li) return;
     const c = store.get(li.dataset.id); if (!c) return;
     if (e.target.closest(".del-chat")) {
-      if (!await confirmDialog({ title: "Delete this conversation?", message: `"${c.title}" will be removed from this device.` })) return;
-      store.remove(c.id); if (c.id === chat.id) startNew(); else renderSidebar();
+      if (!await confirmDialog({ title: "Delete this conversation?", message: `"${c.title}" will be removed from this device${Api.isLoggedIn() ? " and your account" : ""}.` })) return;
+      if (Api.isLoggedIn()) { try { await Api.deleteHistory(c.id); } catch { /* ignore if device-only */ } }
+      store.remove(c.id);
+      if (c.id === chat.id) startNew(); else renderSidebar();
       toast("Conversation deleted", "success");
     } else openChat(c);
   });
@@ -200,8 +312,11 @@
   $("#clearBtn").addEventListener("click", async () => {
     if (!chat.messages.length) { toast("This conversation is already empty."); return; }
     if (!await confirmDialog({ title: "Clear this conversation?", message: "All messages in this chat will be removed from this device.", confirmText: "Clear" })) return;
-    stopAll(); chat.messages = []; chat.title = "New chat"; store.remove(chat.id); hideEmergency(); renderChat(); renderSidebar();
+    stopAll();
+    if (Api.isLoggedIn()) { try { await Api.deleteHistory(chat.id); } catch { /* ignore if device-only */ } }
+    chat.messages = []; chat.title = "New chat"; store.remove(chat.id); hideEmergency(); renderChat(); renderSidebar();
   });
+
   const openSidebar = () => { sidebar.classList.add("open"); scrim.hidden = false; };
   function closeSidebar() { sidebar.classList.remove("open"); scrim.hidden = true; }
   $("#sidebarToggle").addEventListener("click", openSidebar);
@@ -214,7 +329,8 @@
   $("#suggestGrid").innerHTML = SUGGESTIONS.map(q => `<button type="button" class="suggest-card" data-q="${esc(q)}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>${esc(q)}</span></button>`).join("");
   const params = new URLSearchParams(location.search);
   chat = (params.get("chat") && store.get(params.get("chat"))) || blankChat();
-  renderChat(); renderSidebar();
+  renderChat();
+  renderSidebar();
   if (params.get("q")) { input.value = params.get("q"); autosize(); }
   if (!Voice.canListen) { micBtn.title = "Voice input is not supported in this browser"; }
 })();

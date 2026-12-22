@@ -1,10 +1,11 @@
-"""AI public health chatbot endpoint."""
+"""AI public health chatbot endpoints (standard JSON + SSE real-time streaming)."""
 
 from __future__ import annotations
 
+import json
 import logging
 
-from flask import Blueprint, current_app, jsonify
+from flask import Blueprint, Response, current_app, jsonify, stream_with_context
 
 from app.auth_utils import (
     get_current_user,
@@ -14,7 +15,11 @@ from app.auth_utils import (
     validate_session_id,
 )
 from app.extensions import limiter
-from app.services.chatbot import SessionAccessError, process_chat_message
+from app.services.chatbot import (
+    SessionAccessError,
+    process_chat_message,
+    stream_chat_message,
+)
 
 logger = logging.getLogger(__name__)
 chat_bp = Blueprint("chat", __name__)
@@ -26,37 +31,45 @@ def _chat_limit() -> str:
     return current_app.config.get("RATELIMIT_CHAT", "30 per minute")
 
 
-@chat_bp.post("/api/chat")
-@limiter.limit(_chat_limit)
-def chat():
-    """Accept a natural-language health question and return a grounded, safe reply."""
+def _validate_chat_input():
     data = get_json_body()
     if data is None:
-        return json_error("Invalid JSON request body.", 400)
+        return None, json_error("Invalid JSON request body.", 400)
 
     raw_message = data.get("message")
     if not isinstance(raw_message, str) or not raw_message.strip():
-        return json_error("Message is required and must be a non-empty string.", 400)
+        return None, json_error("Message is required and must be a non-empty string.", 400)
 
     message = raw_message.strip()
     if len(message) > MAX_MESSAGE_LENGTH:
-        return json_error(f"Message must be {MAX_MESSAGE_LENGTH} characters or fewer.", 400)
+        return None, json_error(f"Message must be {MAX_MESSAGE_LENGTH} characters or fewer.", 400)
 
     ok_lang, lang_or_err = validate_language(data.get("language"), default="auto", allow_auto=True)
     if not ok_lang:
-        return json_error(lang_or_err, 400)
+        return None, json_error(lang_or_err, 400)
 
     ok_sid, sid_or_err = validate_session_id(data.get("session_id"))
     if not ok_sid:
-        return json_error(sid_or_err, 400)
+        return None, json_error(sid_or_err, 400)
 
+    return (message, lang_or_err, sid_or_err), None
+
+
+@chat_bp.post("/api/chat")
+@limiter.limit(_chat_limit)
+def chat():
+    """Accept a natural-language health question and return a grounded, safe JSON reply."""
+    parsed, err = _validate_chat_input()
+    if err is not None:
+        return err
+    message, lang_code, session_id = parsed
     user = get_current_user()
 
     try:
         result = process_chat_message(
             message=message,
-            requested_language=lang_or_err,
-            session_id=sid_or_err,
+            requested_language=lang_code,
+            session_id=session_id,
             user=user,
         )
         return jsonify(result)
@@ -67,3 +80,43 @@ def chat():
     except Exception:
         logger.exception("Unexpected error in /api/chat")
         return json_error("An internal error occurred while generating a response.", 500)
+
+
+@chat_bp.post("/api/chat/stream")
+@limiter.limit(_chat_limit)
+def chat_stream():
+    """Stream AI public health responses in real time using Server-Sent Events (SSE)."""
+    parsed, err = _validate_chat_input()
+    if err is not None:
+        return err
+    message, lang_code, session_id = parsed
+    user = get_current_user()
+
+    def generate():
+        try:
+            for item in stream_chat_message(
+                message=message,
+                requested_language=lang_code,
+                session_id=session_id,
+                user=user,
+            ):
+                ev = item["event"]
+                payload = json.dumps(item["data"], ensure_ascii=False)
+                yield f"event: {ev}\ndata: {payload}\n\n"
+        except SessionAccessError as exc:
+            yield f"event: error\ndata: {json.dumps({'message': str(exc), 'status': 403})}\n\n"
+        except ValueError as exc:
+            yield f"event: error\ndata: {json.dumps({'message': str(exc), 'status': 400})}\n\n"
+        except Exception:
+            logger.exception("Unexpected error in /api/chat/stream")
+            yield f"event: error\ndata: {json.dumps({'message': 'An internal error occurred while streaming the response.', 'status': 500})}\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )

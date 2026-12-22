@@ -4,33 +4,33 @@ from __future__ import annotations
 
 import re
 
-# Exact disclaimer required by the project specification
+# Exact disclaimer required for the AI-Based Public Health Awareness Assistant
 DISCLAIMER_EN = (
-    "This chatbot provides general public health awareness information only. "
-    "It does not replace professional medical consultation, diagnosis or treatment."
+    "I am an AI-based public health awareness assistant, not a medical professional. "
+    "My responses are for educational purposes and should not replace professional medical advice."
 )
 
 DISCLAIMERS: dict[str, str] = {
     "en": DISCLAIMER_EN,
     "ta": (
-        "இந்த சாட்பாட் பொது சுகாதார விழிப்புணர்வுத் தகவல்களை மட்டுமே வழங்குகிறது. "
-        "இது தகுதியான மருத்துவ ஆலோசனை, நோயறிதல் அல்லது சிகிச்சைக்கு மாற்று அல்ல."
+        "நான் ஒரு AI சார்ந்த பொது சுகாதார விழிப்புணர்வு உதவியாளர், மருத்துவ நிபுணர் அல்ல. "
+        "எனது பதில்கள் கல்வி நோக்கத்திற்காக மட்டுமே; தகுதியான மருத்துவ ஆலோசனைக்கு மாற்று அல்ல."
     ),
     "hi": (
-        "यह चैटबॉट केवल सामान्य सार्वजनिक स्वास्थ्य जागरूकता जानकारी प्रदान करता है। "
-        "यह पेशेवर चिकित्सीय परामर्श, निदान या उपचार का स्थान नहीं लेता।"
+        "मैं एक AI-आधारित सार्वजनिक स्वास्थ्य जागरूकता सहायक हूँ, कोई चिकित्सीय विशेषज्ञ नहीं। "
+        "मेरे उत्तर केवल शैक्षिक उद्देश्यों के लिए हैं और पेशेवर चिकित्सीय सलाह का स्थान नहीं लेते।"
     ),
     "te": (
-        "ఈ చాట్‌బాట్ సాధారణ ప్రజారోగ్య అవగాహన సమాచారాన్ని మాత్రమే అందిస్తుంది. "
-        "ఇది వృత్తిపరమైన వైద్య సంప్రదింపు, నిర్ధారణ లేదా చికిత్సకు ప్రత్యామ్నాయం కాదు."
+        "నేను AI ఆధారిత ప్రజారోగ్య అవగాహన సహాయకుడిని, వైద్య నిపుణుడిని కాదు. "
+        "నా సమాధానాలు అవగాహన మరియు విద్యా ప్రయోజనాల కోసం మాత్రమే; వృత్తిపరమైన వైద్య సలహాకు ప్రత్యామ్నాయం కాదు."
     ),
     "ml": (
-        "ഈ ചാറ്റ്ബോട്ട് പൊതുജനാരോഗ്യ ബോധവൽക്കരണത്തിനുള്ള പൊതുവിവരങ്ങൾ മാത്രമാണ് നൽകുന്നത്. "
-        "ഇത് പ്രൊഫഷണൽ വൈദ്യോപദേശം, രോഗനിർണയം അല്ലെങ്കിൽ ചികിത്സയ്ക്ക് പകരമല്ല."
+        "ഞാൻ ഒരു AI അധിഷ്ഠിത പൊതുജനാരോഗ്യ ബോധവൽക്കരണ സഹായിയാണ്, വൈദ്യ വിദഗ്ധനല്ല. "
+        "എന്റെ മറുപടികൾ വിദഗ്ധ വൈദ്യോപദേശത്തിന് പകരമല്ല, ബോധവൽക്കരണത്തിന് മാത്രമുള്ളതാണ്."
     ),
     "kn": (
-        "ಈ ಚಾಟ್‌ಬಾಟ್ ಸಾಮಾನ್ಯ ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ ಜಾಗೃತಿ ಮಾಹಿತಿಯನ್ನು ಮಾತ್ರ ನೀಡುತ್ತದೆ. "
-        "ಇದು ವೃತ್ತಿಪರ ವೈದ್ಯಕೀಯ ಸಮಾಲೋಚನೆ, ರೋಗನಿರ್ಣಯ ಅಥವಾ ಚಿಕಿತ್ಸೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
+        "ನಾನು AI ಆಧಾರಿತ ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ ಜಾಗೃತಿ ಸಹಾಯಕ, ವೈದ್ಯಕೀಯ ವೃತ್ತಿಪರನಲ್ಲ. "
+        "ನನ್ನ ಉತ್ತರಗಳು ಶೈಕ್ಷಣಿಕ ಉದ್ದೇಶಗಳಿಗಾಗಿ ಮಾತ್ರ ಮತ್ತು ವೃತ್ತಿಪರ ವೈದ್ಯಕೀಯ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
     ),
 }
 
@@ -302,11 +302,13 @@ PRESCRIPTION_PATTERNS = [
 
 # Output safety checks (post-generation guardrails against LLM hallucinating diagnoses/prescriptions)
 UNSAFE_OUTPUT_PATTERNS = [
-    r"\byou (definitely |likely |probably )?have (dengue|malaria|typhoid|tuberculosis|cholera|chickenpox|chikungunya|diabetes|hypertension|influenza)\b",
+    r"\byou (definitely |likely |probably )?have (dengue|malaria|typhoid|tuberculosis|cholera|chickenpox|chikungunya|diabetes|hypertension|influenza|heart disease|cancer)\b",
     r"\bi diagnose you with\b",
     r"\btake \d+\s?(mg|ml|mcg)\b",
     r"\b\d+\s?(mg|ml)\s+(twice|three times|once|every \d+ hours)\b",
     r"\bi prescribe\b",
+    r"\bstop taking your (prescribed |current )?(medicine|medication|tablets|insulin|pills)\b",
+    r"\bdiscontinue your (prescribed )?(medicine|medication|treatment)\b",
 ]
 
 _EMERGENCY_RE = re.compile("|".join(EMERGENCY_PATTERNS), re.IGNORECASE)

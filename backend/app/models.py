@@ -62,12 +62,25 @@ class Language(db.Model):
         }
 
 
+def mask_email(email: str | None) -> str | None:
+    """Return a privacy-masked email address (e.g., r***h@example.com)."""
+    if not email or "@" not in email:
+        return None
+    local, domain = email.split("@", 1)
+    if len(local) <= 2:
+        masked_local = local[0] + "*"
+    else:
+        masked_local = f"{local[0]}{'*' * min(4, len(local) - 2)}{local[-1]}"
+    return f"{masked_local}@{domain}"
+
+
 class User(db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), unique=True, nullable=True, index=True)
+    is_email_verified = db.Column(db.Boolean, nullable=False, default=False)
     phone_number = db.Column(db.String(20), unique=True, nullable=True, index=True)
     is_phone_verified = db.Column(db.Boolean, nullable=False, default=False)
     password_hash = db.Column(db.String(255), nullable=True)
@@ -86,10 +99,13 @@ class User(db.Model):
 
     def to_dict(self, include_stats: bool = False, mask_contact: bool = False) -> dict:
         phone_out = mask_phone(self.phone_number) if mask_contact else self.phone_number
+        email_out = mask_email(self.email) if mask_contact else self.email
         data = {
             "id": self.id,
             "name": self.name,
-            "email": self.email,
+            "email": email_out,
+            "email_masked": mask_email(self.email),
+            "is_email_verified": bool(self.is_email_verified),
             "phone_number": phone_out,
             "phone_masked": mask_phone(self.phone_number),
             "is_phone_verified": bool(self.is_phone_verified),
@@ -140,12 +156,14 @@ class UserSession(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    refresh_token_hash = db.Column(db.String(64), unique=True, nullable=True, index=True)
     auth_scope = db.Column(db.String(16), nullable=False, default="user", index=True)  # "user" | "admin"
     user_agent = db.Column(db.String(255), nullable=True)
     ip_address = db.Column(db.String(64), nullable=True)
     revoked = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    refresh_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     user = db.relationship("User", back_populates="sessions")
 
@@ -155,8 +173,10 @@ class OTPVerification(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    phone_number = db.Column(db.String(20), nullable=False, index=True)
-    purpose = db.Column(db.String(24), nullable=False, default="login", index=True)  # "registration" | "login"
+    channel = db.Column(db.String(16), nullable=False, default="phone", index=True)  # "phone" | "email"
+    destination = db.Column(db.String(255), nullable=True, index=True)
+    phone_number = db.Column(db.String(20), nullable=True, index=True)
+    purpose = db.Column(db.String(24), nullable=False, default="login", index=True)  # "registration" | "login" | "verify_email" | "verify_phone"
     otp_hash = db.Column(db.String(64), nullable=False)
     attempts = db.Column(db.Integer, nullable=False, default=0)
     max_attempts = db.Column(db.Integer, nullable=False, default=5)

@@ -70,6 +70,7 @@ class BaseConfig:
 
     # Session and auth cookies
     TOKEN_EXPIRY_HOURS = int(os.getenv("TOKEN_EXPIRY_HOURS", "24"))
+    REFRESH_TOKEN_EXPIRY_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRY_DAYS", "14"))
     PERMANENT_SESSION_LIFETIME = timedelta(hours=TOKEN_EXPIRY_HOURS)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "Lax")
@@ -113,8 +114,17 @@ class BaseConfig:
     AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").strip().lower()
     NLP_CONFIDENCE_THRESHOLD = float(os.getenv("NLP_CONFIDENCE_THRESHOLD", "0.58"))
     NLP_CONTEXT_MIN_SCORE = float(os.getenv("NLP_CONTEXT_MIN_SCORE", "0.14"))
-    MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "6"))
-    AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "20"))
+    MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "8"))
+    AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "25"))
+
+    # Groq API (primary LLM provider)
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+    GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+    GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))
+
+    # MedlinePlus Web Service retrieval
+    MEDLINEPLUS_ENABLED = _parse_bool(os.getenv("MEDLINEPLUS_ENABLED"), default=True)
+    MEDLINEPLUS_TIMEOUT_SECONDS = int(os.getenv("MEDLINEPLUS_TIMEOUT_SECONDS", "6"))
 
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
@@ -131,13 +141,15 @@ class BaseConfig:
     VOICE_STT_PROVIDER = os.getenv("VOICE_STT_PROVIDER", "auto").strip().lower()
     VOICE_TTS_PROVIDER = os.getenv("VOICE_TTS_PROVIDER", "auto").strip().lower()
 
-    # Optional SMTP for password reset
+    # Optional SMTP for email OTP verification and password reset emails
     SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
     SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
     SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "").strip()
-    FRONTEND_RESET_URL = os.getenv("FRONTEND_RESET_URL", "http://127.0.0.1:8000/login.html").strip()
+    SMTP_USE_TLS = _parse_bool(os.getenv("SMTP_USE_TLS"), default=True)
+    SMTP_USE_SSL = _parse_bool(os.getenv("SMTP_USE_SSL"), default=False)
+    FRONTEND_RESET_URL = os.getenv("FRONTEND_RESET_URL", "http://127.0.0.1:8000/forgot-password.html").strip()
 
     # Seeding defaults
     SEED_ADMIN_NAME = os.getenv("SEED_ADMIN_NAME", "Public Health Admin").strip()
@@ -159,6 +171,8 @@ class TestingConfig(BaseConfig):
     RATELIMIT_ENABLED = False
     SECRET_KEY = "test-secret-key-not-for-production-use-only-pytest"
     AI_PROVIDER = "local"
+    GROQ_API_KEY = ""
+    MEDLINEPLUS_ENABLED = False
     GEMINI_API_KEY = ""
     OPENAI_API_KEY = ""
     TRANSLATION_PROVIDER = "none"

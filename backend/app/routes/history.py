@@ -1,10 +1,12 @@
-"""Private user chat history API routes."""
+"""Private user chat history API routes with pagination and search."""
 
 from __future__ import annotations
 
+import math
 import secrets
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
+from sqlalchemy import or_, select
 
 from app.auth_utils import (
     get_current_user,
@@ -15,7 +17,7 @@ from app.auth_utils import (
     validate_session_id,
 )
 from app.extensions import db
-from app.models import ChatSession
+from app.models import ChatMessage, ChatSession
 
 history_bp = Blueprint("history", __name__)
 
@@ -30,14 +32,44 @@ def _find_session(identifier: str) -> ChatSession | None:
     return None
 
 
+def _parse_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw = request.args.get(name)
+    try:
+        val = int(raw) if raw is not None else default
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, min(maximum, val))
+
+
 @history_bp.get("/api/history")
 @login_required
 def list_history():
-    """Return only the authenticated user's conversation history."""
+    """Return paginated conversation history owned exclusively by the authenticated user."""
     user = get_current_user()
+    page = _parse_int("page", 1, 1, 10000)
+    per_page = _parse_int("per_page", 20, 1, 100)
+    q_text = (request.args.get("q") or "").strip()
+
+    query = ChatSession.query.filter_by(user_id=user.id)
+    if q_text:
+        like_pat = f"%{q_text}%"
+        matching_pks = (
+            select(ChatMessage.session_pk)
+            .where(ChatMessage.content.ilike(like_pat))
+            .distinct()
+        )
+        query = query.filter(
+            or_(ChatSession.title.ilike(like_pat), ChatSession.id.in_(matching_pks))
+        )
+
+    total = query.count()
+    total_pages = max(1, math.ceil(total / per_page)) if total else 1
+    offset = (page - 1) * per_page
+
     sessions = (
-        ChatSession.query.filter_by(user_id=user.id)
-        .order_by(ChatSession.updated_at.desc(), ChatSession.id.desc())
+        query.order_by(ChatSession.updated_at.desc(), ChatSession.id.desc())
+        .offset(offset)
+        .limit(per_page)
         .all()
     )
     serialized = [s.to_dict(include_messages=True) for s in sessions]
@@ -45,8 +77,17 @@ def list_history():
         {
             "success": True,
             "count": len(serialized),
+            "total": total,
             "history": serialized,
             "sessions": serialized,
+            "pagination": {
+                "page": page,
+                "per_page": per_page,
+                "total": total,
+                "total_pages": total_pages,
+                "has_next": page < total_pages,
+                "has_prev": page > 1,
+            },
         }
     )
 
@@ -104,13 +145,46 @@ def get_history_session(session_identifier: str):
     if chat_session.user_id != user.id:
         return json_error("You do not have permission to view this conversation.", 403)
 
-    payload = chat_session.to_dict(include_messages=True)
+    page = _parse_int("page", 1, 1, 10000)
+    per_page_raw = request.args.get("per_page")
+    payload = chat_session.to_dict(include_messages=False)
+
+    msg_query = ChatMessage.query.filter_by(session_pk=chat_session.id).order_by(
+        ChatMessage.created_at.asc(), ChatMessage.id.asc()
+    )
+    total_msgs = msg_query.count()
+    if per_page_raw:
+        per_page = _parse_int("per_page", 50, 1, 200)
+        total_pages = max(1, math.ceil(total_msgs / per_page)) if total_msgs else 1
+        msgs = msg_query.offset((page - 1) * per_page).limit(per_page).all()
+        pagination = {
+            "page": page,
+            "per_page": per_page,
+            "total": total_msgs,
+            "total_pages": total_pages,
+            "has_next": page < total_pages,
+            "has_prev": page > 1,
+        }
+    else:
+        msgs = msg_query.all()
+        pagination = {
+            "page": 1,
+            "per_page": total_msgs or 1,
+            "total": total_msgs,
+            "total_pages": 1,
+            "has_next": False,
+            "has_prev": False,
+        }
+
+    serialized_msgs = [m.to_dict() for m in msgs]
+    payload["messages"] = serialized_msgs
     return jsonify(
         {
             "success": True,
             "session_id": chat_session.session_id,
             "session": payload,
-            "messages": payload["messages"],
+            "messages": serialized_msgs,
+            "pagination": pagination,
         }
     )
 

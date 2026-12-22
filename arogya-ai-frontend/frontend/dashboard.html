@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Dashboard · Arogya AI</title>
+  <meta name="description" content="Your personalized public health awareness dashboard, recent chats, and education library.">
+  <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/chatbot.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <div class="container" style="padding:2rem 0 2.5rem">
+      <div class="alert alert-error" id="dashError" role="alert" hidden style="margin-bottom:1rem">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span></span>
+      </div>
+
+      <section class="dash-welcome">
+        <div>
+          <span class="eyebrow"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Personal Health Hub</span>
+          <h1 id="dashGreeting" style="margin-top:.5rem">Welcome back</h1>
+          <p class="muted" id="dashMeta" style="margin:0">Loading your account details…</p>
+          <div id="verifyBadges" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem"></div>
+        </div>
+        <div style="display:flex;gap:.65rem;flex-wrap:wrap">
+          <a class="btn btn-primary" href="chatbot.html"><i class="fa-solid fa-comment-medical" aria-hidden="true"></i> Start Chatting</a>
+          <a class="btn btn-secondary" href="profile.html"><i class="fa-solid fa-gear" aria-hidden="true"></i> Profile &amp; Settings</a>
+        </div>
+      </section>
+
+      <div class="kpi-row" id="dashKpis">
+        <div class="skeleton" style="height:94px"></div>
+        <div class="skeleton" style="height:94px"></div>
+        <div class="skeleton" style="height:94px"></div>
+        <div class="skeleton" style="height:94px"></div>
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom:1.5rem">
+        <section class="card">
+          <div class="row-between">
+            <h2 style="font-size:1.2rem;margin:0">Recent Conversations</h2>
+            <a class="btn btn-ghost btn-sm" href="history.html">View all</a>
+          </div>
+          <div id="recentChats"><p class="muted">Loading recent conversations…</p></div>
+        </section>
+
+        <section class="card">
+          <div class="row-between">
+            <h2 style="font-size:1.2rem;margin:0">Preferences &amp; Quick Actions</h2>
+          </div>
+          <div class="form-field">
+            <label for="dashLang">Preferred language</label>
+            <select id="dashLang" class="select js-lang-select"></select>
+          </div>
+          <div class="grid" style="grid-template-columns:1fr 1fr;gap:.65rem;margin-top:1rem">
+            <a class="btn btn-secondary btn-sm" href="diseases.html"><i class="fa-solid fa-book-medical" aria-hidden="true"></i> Health Library</a>
+            <a class="btn btn-secondary btn-sm" href="prevention.html"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> Prevention Tips</a>
+            <a class="btn btn-secondary btn-sm" href="verify.html"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verify OTP</a>
+            <a class="btn btn-secondary btn-sm" href="disclaimer.html"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Safety Guide</a>
+          </div>
+        </section>
+      </div>
+
+      <section style="margin-bottom:1.5rem">
+        <div class="row-between">
+          <h2 style="font-size:1.3rem;margin:0">Health Awareness Categories</h2>
+          <a class="btn btn-secondary btn-sm" href="diseases.html">Browse full library</a>
+        </div>
+        <div class="chip-row" id="dashCategories"></div>
+      </section>
+
+      <section>
+        <h2 style="font-size:1.3rem;margin-bottom:1rem">Health Education Articles</h2>
+        <div class="grid grid-3" id="dashArticles">
+          <div class="skeleton" style="height:170px"></div>
+          <div class="skeleton" style="height:170px"></div>
+          <div class="skeleton" style="height:170px"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/api.js"></script>
+  <script src="js/language.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

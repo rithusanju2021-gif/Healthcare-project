@@ -2,7 +2,7 @@
 
 A full-stack, multilingual public health awareness web application built with **Python (Flask)**, **SQLite + SQLAlchemy**, **Scikit-learn TF-IDF NLP**, **hybrid Google Gemini / OpenAI integration**, **phone-number OTP authentication**, and a **separate Admin Monitoring Dashboard**.
 
-> **Medical Disclaimer:** This chatbot provides general public health awareness information only. It does not replace professional medical consultation, diagnosis or treatment.
+> **Medical Disclaimer:** I am an AI-based public health awareness assistant, not a medical professional. My responses are for educational purposes and should not replace professional medical advice.
 
 ---
 
@@ -42,15 +42,17 @@ A full-stack, multilingual public health awareness web application built with **
 
 ### User Features (`arogya-ai-frontend/frontend/`)
 
-- **User Registration & Login:** Supports mobile-number registration with OTP verification (optional email and optional password), mobile + OTP login, mobile + password login, and legacy email + password login.
+- **Full Authentication System:** Registration with full name, email, and mobile number; independent login via **Email + Password**, **Phone + Password**, **Email OTP**, or **Phone OTP**; dedicated verification page (`verify.html`), forgot/reset password flow (`forgot-password.html`), access + refresh token rotation (`POST /api/auth/refresh`), and "Sign out all devices".
+- **Personalized User Dashboard (`dashboard.html`):** Real DB-backed greeting, verification status badges, Start Chatting CTA, recent conversations, conversation/question counters, health awareness categories, education articles, and language preference control.
 - **Six-Language Support:** Full interface and disease-awareness support in **English**, **Tamil**, **Hindi**, **Telugu**, **Malayalam**, and **Kannada**, with automatic Unicode script detection on chat inputs.
-- **Hybrid AI Chatbot:** Natural-language Q&A backed by verified SQLite records, conversation context history, source citations, and emergency warning notices.
+- **Hybrid AI Chatbot (`chatbot.html`):** Natural-language Q&A backed by verified SQLite/PostgreSQL records, conversation context history, typing indicator, structured markdown replies, source citations, emergency warning notices, and suggested prompts covering diseases, symptoms, prevention, hygiene, nutrition, lifestyle, and vaccination.
 - **Local NLP Fallback:** Works offline without Gemini/OpenAI API keys using preprocessing, tokenization, keyword matching, TF-IDF, and cosine similarity.
-- **Disease Information Directory:** Searchable, category-filterable directory of 10 seeded diseases (**Dengue, Malaria, Diabetes, Hypertension, Tuberculosis, Typhoid, Influenza, Cholera, Chickenpox, Chikungunya**) with detail modals and a clearly labelled English offline reference banner if the backend is unreachable.
-- **Prevention & About Pages:** Dedicated prevention tips (`prevention.html`) and project overview/limitations/contact (`about.html`).
-- **Warning Signs & Emergency Guidance:** Multi-language detection of urgent warning signs (both client-side and server-side) displaying immediate emergency instructions before or alongside answers.
-- **Chat History:** Private, authenticated conversation storage (`history.html`) allowing users to view and delete only their own chats, plus a device-local sidebar list in `chatbot.html`.
-- **Voice Input & Text-to-Speech:** Browser-based Web Speech API microphone input and read-aloud output in `chatbot.html` (`js/voice.js`), plus modular backend STT (`POST /api/voice`) and TTS (`POST /api/voice/speak`) endpoints.
+- **Health Awareness Library (`diseases.html`):** Tabbed directory featuring **10 diseases** (**Dengue, Malaria, Diabetes, Hypertension, Tuberculosis, Typhoid, Influenza, Cholera, Chickenpox, Chikungunya**) plus **8 verified public health education articles** from `/api/health-info` (hand hygiene, safe water, nutrition & lifestyle, vaccination, vector control, regular screening, mental well-being, emergency helplines).
+- **Prevention, About, Privacy & Disclaimer Pages:** Dedicated `prevention.html`, `about.html`, `privacy.html`, and `disclaimer.html`.
+- **Warning Signs & Emergency Guidance:** Multi-language detection of urgent warning signs displaying immediate emergency instructions (`112` / `108` / `14416`).
+- **Paginated Chat History (`history.html`):** Private, authenticated, searchable, and paginated archive (`?page=&per_page=&q=`) allowing users to reopen or delete only their own chats.
+- **Profile & Account Settings (`profile.html`):** Edit name/email/phone/language, trigger email/phone OTP verification, change password, view active session count, sign out across all devices, or permanently delete account and chat history.
+- **Voice Input & Text-to-Speech:** Browser-based Web Speech API microphone input and read-aloud output (`js/voice.js`), plus modular backend STT (`POST /api/voice`) and TTS (`POST /api/voice/speak`) endpoints.
 - **User Feedback & Ratings:** Inline 1–5 star rating buttons on chatbot responses saved via `POST /api/feedback`.
 
 ### Admin Features (Separate Portal: `admin-dashboard/`)
@@ -63,7 +65,8 @@ Accessible only through a **dedicated admin login page** (`login.html`) backed b
 - **Conversation Statistics:** Aggregated conversation counts, average messages per conversation, emergency detections, and anonymized frequently asked questions (separated from individual user identities).
 - **AI API Performance & Fallback Monitoring:** Gemini and OpenAI attempt counts, success/failure rates, average latency (ms), failure breakdown by error type, direct local NLP responses, and automatic NLP fallback counts. Unavailable metrics are returned as `null` and displayed as **N/A** (never dummy zeros).
 - **User Feedback Monitoring:** Total feedback submissions, average rating, 1–5 star distribution chart, and recent feedback comments.
-- **User Management View:** Masked user directory (`phone_masked`) displaying verification status, role, language, conversation count, and last active timestamp (viewing logs an audit event).
+- **User Management View:** Masked user directory (`phone_masked`, `email_masked`) displaying verification status, role, language, active/disabled status, conversation count, and last active timestamp, plus audited **Activate / Disable** controls (`PUT /api/admin/users/<id>/status` — revokes sessions immediately and blocks admin self-lockout).
+- **Date-Windowed Analytics:** Filter daily trends and language counts by `7`, `14`, `30`, or `90` days (`GET /api/admin/analytics?days=`).
 - **Knowledge Base Management (CRUD):** Add, edit, and delete **diseases**, **FAQs**, **health information entries**, **trusted sources**, and **supported languages** (NLP index automatically refreshes on mutation).
 - **Privacy-Aware Conversation Moderation & Retention:** Session queue exposes metadata only (no message text). Inspecting or deleting a conversation requires the `moderation` permission and a written reason (minimum 5 characters), permanently logged in `admin_activity_logs`. Includes retention preview and explicitly confirmed purge controls.
 - **Admin Activity Audit Logs:** Immutable log of admin logins, failed logins, user list access, content updates, conversation reviews, deletions, and retention purges.
@@ -119,7 +122,8 @@ flowchart LR
 | Security & Auth | Flask-Bcrypt, HMAC-SHA256, `secrets`, opaque DB-backed tokens | Bcrypt password hashing, secure OTP hashing, session revocation, RBAC, HTTP security headers |
 | Database & ORM | SQLite, SQLAlchemy 2.x, Flask-SQLAlchemy | Relational storage with foreign keys (`PRAGMA foreign_keys=ON`), indexes, and idempotent in-place migrations |
 | Local NLP Engine | Scikit-learn (`TfidfVectorizer`, `cosine_similarity`), NumPy | Offline word + char-ngram TF-IDF retrieval, keyword/alias matching, and intent detection |
-| External AI APIs | Google Gemini (`google-genai`), OpenAI (`openai`) | Optional context-grounded natural-language generation with automatic fallback to local NLP |
+| External AI APIs | **Groq (`groq` SDK, `openai/gpt-oss-120b`)**, Google Gemini (`google-genai`), OpenAI (`openai`) | Primary LLM reasoning via Groq with real-time SSE streaming, Gemini/OpenAI alternatives, and automatic fallback to local NLP |
+| Medical Knowledge Retrieval | Local SQLite/PostgreSQL DB + **MedlinePlus Web Service** (`wsearch.nlm.nih.gov`) | Separate retrieval module fetching real health topic titles/URLs from NLM/NIH (never fabricates citations) |
 | Translation | Stored SQLite translations + optional Gemini / OpenAI / LibreTranslate | Native multilingual content for 6 Indian languages without falsely claiming English text is translated |
 | SMS / OTP Delivery | Configurable REST integration (`twilio`, `fast2sms`, `msg91`, `webhook`) | Mobile number OTP verification configured via `.env` |
 | Voice Processing | Browser Web Speech API + backend `SpeechRecognition` / `gTTS` / OpenAI Whisper & TTS | Client-side mic/read-aloud plus modular server-side STT/TTS endpoints |
@@ -137,12 +141,18 @@ Healthcare-project/
 ├── arogya-ai-frontend/
 │   └── frontend/                          # User-facing web application (port 8000)
 │       ├── index.html                     # Landing page
+│       ├── dashboard.html                 # Personalized user dashboard (real DB stats)
 │       ├── chatbot.html                   # AI chatbot workspace (mic, read-aloud, ratings)
-│       ├── diseases.html                  # Searchable disease directory + detail modal
+│       ├── diseases.html                  # Health Awareness Library (diseases + education articles)
 │       ├── prevention.html                # General prevention tips page
-│       ├── login.html                     # Mobile OTP / Mobile Password / Email login
-│       ├── register.html                  # Mobile registration + OTP verification step
-│       ├── history.html                   # Authenticated user chat history
+│       ├── login.html                     # Independent Email / Mobile / Phone OTP / Email OTP login
+│       ├── register.html                  # Full name + email + phone registration
+│       ├── verify.html                    # Dedicated Email / Phone OTP verification page
+│       ├── forgot-password.html           # Forgot & reset password page
+│       ├── history.html                   # Paginated, searchable user chat history
+│       ├── profile.html                   # Profile, verification links, password, sessions, delete
+│       ├── privacy.html                   # Privacy policy
+│       ├── disclaimer.html                # Medical disclaimer
 │       ├── about.html                     # About, limitations, and contact info
 │       ├── admin.html                     # Redirect notice to separate admin portal (:8001)
 │       ├── README.md                      # Original frontend notes
@@ -263,8 +273,14 @@ python -m app.seed
 - `app.migrate` safely upgrades any existing SQLite schema in place without losing rows.
 - `app.seed` idempotently populates the 6 languages, 13 trusted sources, 10 diseases with symptoms/prevention/warning signs, 50 native translations, 9 multilingual FAQs, and 3 health guides.
 
-### 7. Configure AI API Credentials (Optional)
-In `backend/.env`, add `GEMINI_API_KEY` and/or `OPENAI_API_KEY` and leave `AI_PROVIDER=auto`. Leave them blank to run purely on the local Python NLP engine.
+### 7. Configure Groq AI (Primary) & Optional Providers
+In `backend/.env` (never committed to Git), configure:
+- `GROQ_API_KEY=<your-groq-api-key>`
+- `GROQ_MODEL=openai/gpt-oss-120b`
+- `MEDLINEPLUS_ENABLED=true`
+- Optional alternatives: `GEMINI_API_KEY`, `OPENAI_API_KEY` (leave `AI_PROVIDER=auto` so Groq is primary with Gemini/OpenAI/local NLP fallback).
+
+On **Render**, add `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `AI_PROVIDER=auto`, and `MEDLINEPLUS_ENABLED=true` in **Dashboard → Service → Environment**. Rotate any API key that has ever been pasted into a chat or log before going live.
 
 ### 8. Configure SMS Provider Credentials for OTP (Required for Live Phone OTP)
 In `backend/.env`, choose `SMS_PROVIDER` (`twilio`, `fast2sms`, `msg91`, or `webhook`) and fill in the matching credentials shown in [Environment Variables](#7-environment-variables). When `SMS_PROVIDER=none`, OTP endpoints fail cleanly with HTTP `503` without leaking codes.
@@ -301,7 +317,13 @@ python -m http.server 8001
 - **User Portal:** `http://127.0.0.1:8000/index.html`
 - **Admin Login & Monitoring Dashboard:** `http://127.0.0.1:8001/login.html`
 
-> **Production Note:** Set `FLASK_ENV=production`, a strong `>=32`-char `SECRET_KEY`, `COOKIE_SECURE=true`, HTTPS `CORS_ORIGINS` (no `*`), and serve via `waitress-serve --host=0.0.0.0 --port=5000 app:app` (Windows) or Gunicorn behind an HTTPS reverse proxy (Linux/macOS). Update `API_BASE_URL` in `arogya-ai-frontend/frontend/js/api.js` and `ADMIN_API_BASE_URL` in `admin-dashboard/js/admin-api.js`.
+### Production Deployment Architecture (Netlify + Render + Supabase)
+
+- **Backend:** Deploy `backend/` on Render using Gunicorn (`gunicorn wsgi:app`) with `DATABASE_URL` pointing to Supabase PostgreSQL (`psycopg[binary]`). `app/migrate.py` runs safe `ADD COLUMN IF NOT EXISTS` migrations automatically on PostgreSQL startup as well as SQLite in-place migrations locally.
+- **Database note:** This repository uses **SQLAlchemy ORM** backed by **SQLite locally** (`backend/database/public_health.db`) and **Supabase PostgreSQL in production** (`psycopg[binary]`). It does **not** use MongoDB.
+- **User Frontend & Admin Portal:** Deployed as static HTML/CSS/JS sites (e.g., Netlify). `js/api.js` and `admin-dashboard/js/admin-api.js` automatically point to `http://127.0.0.1:5000` on `localhost`/`127.0.0.1` and to `https://healthcare-project-9163.onrender.com` (trailing slash normalized to avoid `//api/...`) in production, overrideable via `window.AROGYA_API_URL` / `window.AROGYA_ADMIN_API_URL`.
+- **Database Setup on Supabase:** Use `backend/seed_supabase.py` (interactive `getpass` password prompt; never hardcode credentials).
+- **Required Production Env Vars:** `FLASK_ENV=production`, `SECRET_KEY` (`>=32` random chars), `DATABASE_URL`, `CORS_ORIGINS` (exact HTTPS origins, no `*`), `COOKIE_SECURE=true`, plus optional `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SMS_PROVIDER` + credentials, and `SMTP_HOST` / `SMTP_FROM_EMAIL` / credentials for real email OTP & password resets.
 
 ---
 
@@ -358,12 +380,22 @@ SMS_WEBHOOK_TOKEN=
 # Default Retention Window (days)
 DEFAULT_RETENTION_DAYS=90
 
-# Hybrid AI Engine: auto | gemini | openai | local
+# Hybrid AI Engine: auto (Groq -> Gemini -> OpenAI -> local NLP) | groq | gemini | openai | local
 AI_PROVIDER=auto
 NLP_CONFIDENCE_THRESHOLD=0.58
 NLP_CONTEXT_MIN_SCORE=0.14
-MAX_HISTORY_TURNS=6
-AI_TIMEOUT_SECONDS=20
+MAX_HISTORY_TURNS=8
+AI_TIMEOUT_SECONDS=25
+
+# Groq AI (primary LLM provider)
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_TIMEOUT_SECONDS=25
+
+# MedlinePlus Web Service (optional trusted retrieval)
+MEDLINEPLUS_ENABLED=true
+MEDLINEPLUS_TIMEOUT_SECONDS=6
+
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
 OPENAI_API_KEY=
@@ -416,7 +448,8 @@ Base URL (local): `https://healthcare-project-9163.onrender.com/`
 | Method | Endpoint | Purpose | Auth Required |
 |---|---|---|---|
 | `GET` | `/api/health` | Server, DB, AI provider, and SMS provider readiness (no secrets) | No |
-| `POST` | `/api/chat` | Hybrid NLP + AI health awareness chatbot | Optional (owner-checked if session is private) |
+| `POST` | `/api/chat` | Hybrid Groq + MedlinePlus + local NLP health awareness chatbot | Optional (owner-checked if session is private) |
+| `POST` | `/api/chat/stream` | Real-time Server-Sent Events (SSE) streaming chat (`meta`, `delta`, `done`) | Optional (owner-checked if session is private) |
 | `POST` | `/api/feedback` | Submit 1–5 star rating and optional comment | Optional |
 | `POST` | `/api/voice` | Speech-to-text (`multipart/form-data` `audio` or JSON `audio_base64`) | No |
 | `POST` | `/api/voice/speak` | Text-to-speech (`audio/mpeg` or JSON `format: "json"`) | No |
@@ -434,6 +467,16 @@ Base URL (local): `https://healthcare-project-9163.onrender.com/`
 | `POST` | `/api/login` | Legacy alias of `/api/auth/login` | No |
 | `POST` | `/api/logout` | Legacy alias of `/api/auth/logout` | Optional |
 | `GET` / `PUT` | `/api/profile` (alias `/api/auth/profile`) | View or update authenticated user's name/language | User token |
+| `POST` | `/api/auth/refresh` | Rotate access & refresh tokens | Refresh token |
+| `GET` | `/api/auth/session` | Current session metadata & active session count | User token |
+| `POST` | `/api/auth/logout-all` | Revoke all active sessions for the user | User token |
+| `POST` | `/api/auth/change-password` | Update password and revoke other sessions | User token |
+| `DELETE` | `/api/auth/account` | Permanently delete own account & chats | User token |
+| `GET` | `/api/user/dashboard` | Real DB-backed personalized user dashboard | User token |
+| `GET` | `/api/health-info` (`/<id>`) | Public verified health awareness articles | No |
+| `POST` | `/api/admin/refresh` | Rotate admin access & refresh tokens | Admin refresh token |
+| `GET` | `/api/admin/users/<id>` | Masked single user summary | Admin token |
+| `PUT` | `/api/admin/users/<id>/status` | Activate/disable user & revoke sessions (logged) | Admin token |
 | `POST` | `/api/forgot-password` | Non-enumerating password reset request (sends mail if SMTP set) | No |
 | `POST` | `/api/reset-password` | Complete reset with one-time token and revoke active sessions | No |
 
@@ -605,7 +648,7 @@ pytest -v
 
 ### Verified Test Coverage
 
-Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **26 passed, 0 failed** (38.61s):
+Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **39 passed, 0 failed** (including Groq, MedlinePlus, and SSE streaming tests):
 
 | Test File | What Is Verified |
 |---|---|
@@ -614,6 +657,7 @@ Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb
 | `tests/test_diseases.py` | All 10 seeded diseases, multilingual lookup by ID/slug, English & Tamil search, admin-only create/update/delete + live NLP index refresh |
 | `tests/test_admin.py` | Auth/RBAC enforcement on all admin endpoints, real stats & masked users, CRUD for sources (`javascript:` blocked), FAQs, health info, and languages |
 | `tests/test_upgrade.py` | Phone registration & OTP lifecycle (no OTP leak, inactive until verified, attempt lockout, expiry, resend cooldown, login via OTP/password), separate admin vs user login isolation, `moderation` permission checks, audit logs, retention preview/purge, `null` (N/A) analytics on empty DB, feedback ratings, and in-place SQLite migration preserving existing rows |
+| `tests/test_master_upgrade.py` | Full registration with email+phone, independent Email & Phone OTP/Password login, honest `503` when SMTP is unconfigured, access+refresh token rotation & `logout-all`, password reset E2E, password change & account deletion, paginated/searchable chat history, real user dashboard stats, public Health Awareness Library API, admin user activate/disable (session revocation & self-lockout block), admin refresh rotation, and date-window analytics (`?days=`) |
 
 > **Note on External Services:** Live Gemini, OpenAI, SMS provider, and STT/TTS API calls are tested with mocks when running offline without external API keys. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (CORS on ports `8000` & `8001`, admin login separation, monitoring endpoints, logout revocation, and `503` when `SMS_PROVIDER=none`) were verified directly against `backend/database/public_health.db`.
 

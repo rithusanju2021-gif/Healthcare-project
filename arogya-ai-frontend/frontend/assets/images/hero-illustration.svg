@@ -1,18 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" role="img" aria-labelledby="t d"><title id="t">Health assistant chat illustration</title><desc id="d">A phone showing a conversation between a person and a health assistant, with a shield, a water drop and a leaf around it.</desc>
-<rect x="20" y="30" width="480" height="390" rx="36" fill="#EFF6FF"/>
-<circle cx="420" cy="90" r="46" fill="#CCFBF1"/><circle cx="90" cy="360" r="36" fill="#DBEAFE"/>
-<rect x="150" y="50" width="220" height="350" rx="30" fill="#fff" stroke="#E2E8F0" stroke-width="3"/>
-<rect x="150" y="50" width="220" height="62" rx="30" fill="#2563EB"/><rect x="150" y="82" width="220" height="30" fill="#2563EB"/>
-<circle cx="182" cy="81" r="14" fill="#fff"/><path d="M180 73h4v6h6v4h-6v6h-4v-6h-6v-4h6z" fill="#2563EB"/>
-<rect x="206" y="72" width="88" height="8" rx="4" fill="#fff"/><rect x="206" y="86" width="56" height="6" rx="3" fill="#BFDBFE"/>
-<rect x="238" y="132" width="114" height="34" rx="14" fill="#2563EB"/><rect x="250" y="144" width="90" height="7" rx="3.5" fill="#fff"/>
-<rect x="168" y="182" width="150" height="70" rx="14" fill="#F0FDFA" stroke="#99F6E4"/>
-<rect x="180" y="196" width="124" height="7" rx="3.5" fill="#0D9488"/><rect x="180" y="212" width="104" height="7" rx="3.5" fill="#5EEAD4"/><rect x="180" y="228" width="76" height="7" rx="3.5" fill="#5EEAD4"/>
-<rect x="258" y="268" width="94" height="34" rx="14" fill="#2563EB"/><rect x="270" y="280" width="70" height="7" rx="3.5" fill="#fff"/>
-<rect x="168" y="318" width="150" height="46" rx="14" fill="#F0FDFA" stroke="#99F6E4"/>
-<rect x="180" y="332" width="110" height="7" rx="3.5" fill="#0D9488"/><rect x="180" y="346" width="70" height="7" rx="3.5" fill="#5EEAD4"/>
-<path d="M420 250l52 18v46c0 32-22 56-52 68-30-12-52-36-52-68v-46z" fill="#fff" stroke="#2563EB" stroke-width="5" transform="translate(-30 -30)"/>
-<path d="M390 244h14v18h18v14h-18v18h-14v-18h-18v-14h18z" fill="#0D9488"/>
-<path d="M82 170c18 22 30 40 30 58a30 30 0 0 1-60 0c0-18 12-36 30-58z" fill="#2563EB" opacity=".9"/><path d="M70 232a12 12 0 0 0 12 12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path d="M440 360c-44-6-62-40-52-72 40 6 64 34 52 72z" fill="#0D9488"/><path d="M440 360c-12-26-26-44-48-70" stroke="#CCFBF1" stroke-width="3" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 460" role="img" aria-labelledby="t d">
+  <title id="t">Arogya AI public health assistant illustration</title>
+  <desc id="d">A modern healthcare chat interface with medical shield, verified checkmarks, pulse waveform, and multilingual awareness badges in medical blue and cyan.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#ECFEFF"/>
+    </linearGradient>
+    <linearGradient id="headGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0891B2"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="28" width="492" height="404" rx="38" fill="url(#bgGrad)"/>
+  <circle cx="445" cy="96" r="52" fill="#CFFAFE"/>
+  <circle cx="88" cy="368" r="42" fill="#DBEAFE"/>
+  <!-- Soft floating pulse card -->
+  <rect x="44" y="102" width="124" height="68" rx="16" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
+  <path d="M62 138h20l10-18 12 34 10-20 8 4h28" stroke="#0891B2" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Phone body -->
+  <rect x="164" y="48" width="224" height="364" rx="32" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  <path d="M164 80a32 32 0 0 1 32-32h160a32 32 0 0 1 32 32v34H164z" fill="url(#headGrad)"/>
+  <circle cx="198" cy="81" r="15" fill="#FFFFFF"/>
+  <path d="M196 73h4v6h6v4h-6v6h-4v-6h-6v-4h6z" fill="#1D4ED8"/>
+  <rect x="224" y="72" width="94" height="8" rx="4" fill="#FFFFFF"/>
+  <rect x="224" y="86" width="58" height="6" rx="3" fill="#CFFAFE"/>
+  <!-- Chat bubbles -->
+  <rect x="246" y="136" width="124" height="36" rx="14" fill="#1D4ED8"/>
+  <rect x="260" y="150" width="96" height="7" rx="3.5" fill="#FFFFFF"/>
+  <rect x="182" y="188" width="166" height="76" rx="15" fill="#ECFEFF" stroke="#A5F3FC" stroke-width="1.5"/>
+  <rect x="196" y="204" width="132" height="7" rx="3.5" fill="#0E7490"/>
+  <rect x="196" y="220" width="112" height="7" rx="3.5" fill="#22D3EE"/>
+  <rect x="196" y="236" width="84" height="7" rx="3.5" fill="#67E8F9"/>
+  <rect x="266" y="282" width="104" height="34" rx="14" fill="#2563EB"/>
+  <rect x="280" y="296" width="76" height="7" rx="3.5" fill="#FFFFFF"/>
+  <rect x="182" y="332" width="154" height="52" rx="15" fill="#F0F9FF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <rect x="196" y="348" width="116" height="7" rx="3.5" fill="#1D4ED8"/>
+  <rect x="196" y="363" width="78" height="7" rx="3.5" fill="#60A5FA"/>
+  <!-- Medical shield badge -->
+  <g transform="translate(362 216)">
+    <path d="M56 12l52 18v44c0 34-22 58-52 70-30-12-52-36-52-70V30z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="4.5"/>
+    <path d="M50 56h12v18h18v12H62v18H50V86H32V74h18z" fill="#06B6D4"/>
+  </g>
+  <!-- Language pill card -->
+  <rect x="346" y="84" width="144" height="48" rx="14" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
+  <text x="418" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1D4ED8">6 Languages</text>
+  <!-- Safety verified card -->
+  <rect x="44" y="266" width="136" height="58" rx="15" fill="#FFFFFF" stroke="#A5F3FC" stroke-width="2"/>
+  <circle cx="72" cy="295" r="14" fill="#ECFEFF"/>
+  <path d="M66 295l4 4 8-8" stroke="#0891B2" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="96" y="285" width="66" height="7" rx="3.5" fill="#0F172A"/>
+  <rect x="96" y="299" width="48" height="6" rx="3" fill="#64748B"/>
 </svg>

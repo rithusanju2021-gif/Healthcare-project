@@ -36,6 +36,41 @@ class TranslationResult:
         }
 
 
+def _translate_with_groq(text: str, source_lang: str, target_lang: str, config: dict) -> str | None:
+    api_key = (config.get("GROQ_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    try:
+        from groq import Groq
+
+        timeout = float(config.get("GROQ_TIMEOUT_SECONDS", config.get("AI_TIMEOUT_SECONDS", 20)))
+        client = Groq(api_key=api_key, timeout=timeout, max_retries=1)
+        model = config.get("GROQ_MODEL", "openai/gpt-oss-120b")
+        target_name = LANGUAGE_NAMES.get(target_lang, target_lang)
+        source_name = LANGUAGE_NAMES.get(source_lang, source_lang)
+        completion = client.chat.completions.create(
+            model=model,
+            temperature=0.1,
+            max_completion_tokens=600,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        f"You are a precise medical translator. Translate from {source_name} to {target_name}. "
+                        "Preserve markdown formatting, phone numbers (112, 108, 14416), and URLs verbatim. "
+                        "Never add, remove, or change medical facts. Output only the translated text."
+                    ),
+                },
+                {"role": "user", "content": text},
+            ],
+        )
+        result = (completion.choices[0].message.content or "").strip()
+        return result or None
+    except Exception as exc:
+        logger.warning("Groq translation failed (%s -> %s): %s", source_lang, target_lang, type(exc).__name__)
+        return None
+
+
 def _translate_with_gemini(text: str, source_lang: str, target_lang: str, config: dict) -> str | None:
     api_key = (config.get("GEMINI_API_KEY") or "").strip()
     if not api_key:
@@ -147,12 +182,13 @@ def translate_text(
         return TranslationResult(cleaned, False, src, tgt, "unavailable")
 
     provider_order: list[str]
-    if preferred in {"gemini", "openai", "libretranslate"}:
+    if preferred in {"groq", "gemini", "openai", "libretranslate"}:
         provider_order = [preferred]
     else:
-        provider_order = ["gemini", "openai", "libretranslate"]
+        provider_order = ["groq", "gemini", "openai", "libretranslate"]
 
     handlers = {
+        "groq": _translate_with_groq,
         "gemini": _translate_with_gemini,
         "openai": _translate_with_openai,
         "libretranslate": _translate_with_libretranslate,

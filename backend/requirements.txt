@@ -13,6 +13,7 @@ scikit-learn>=1.6.0
 numpy>=2.0.0
 
 # AI providers (hybrid engine)
+groq>=0.18.0
 google-genai>=1.0.0
 openai>=1.60.0
 

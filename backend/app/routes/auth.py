@@ -1,24 +1,24 @@
-"""Authentication (phone+OTP, phone+password, and legacy email+password) and user profile routes."""
+"""Authentication (independent Email & Phone OTP/Password, refresh, reset, profile, account mgmt)."""
 
 from __future__ import annotations
 
 import logging
 import secrets
-import smtplib
 from datetime import timedelta, timezone
-from email.message import EmailMessage
 
 from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy.exc import IntegrityError
 
 from app.auth_utils import (
     create_session_token,
+    get_current_session,
     get_current_user,
     get_json_body,
     hash_token,
     json_error,
     login_required,
     revoke_current_session,
+    rotate_session_tokens,
     validate_email,
     validate_language,
     validate_name,
@@ -26,7 +26,16 @@ from app.auth_utils import (
     validate_phone_number,
 )
 from app.extensions import bcrypt, db, limiter
-from app.models import PasswordResetToken, User, UserSession, mask_phone, utcnow
+from app.models import (
+    PasswordResetToken,
+    User,
+    UserSession,
+    iso_utc,
+    mask_email,
+    mask_phone,
+    utcnow,
+)
+from app.services.email_service import EmailUnavailableError, get_email_status, send_password_reset_email
 from app.services.otp import OTPError, issue_and_send_otp, verify_otp_code
 
 logger = logging.getLogger(__name__)
@@ -45,46 +54,13 @@ def _default_cc() -> str:
     return current_app.config.get("DEFAULT_COUNTRY_CODE", "+91")
 
 
-def _send_reset_email(recipient: str, raw_token: str) -> bool:
-    """Send password reset email only if SMTP is properly configured."""
-    cfg = current_app.config
-    host = cfg.get("SMTP_HOST", "")
-    from_email = cfg.get("SMTP_FROM_EMAIL", "")
-    if not host or not from_email:
-        return False
-
-    reset_url = f"{cfg.get('FRONTEND_RESET_URL', 'http://127.0.0.1:8000/login.html')}?reset_token={raw_token}"
-    msg = EmailMessage()
-    msg["Subject"] = "Arogya AI Password Reset"
-    msg["From"] = from_email
-    msg["To"] = recipient
-    msg.set_content(
-        "You requested a password reset for your Arogya AI account.\n\n"
-        f"Reset token: {raw_token}\n"
-        f"Link: {reset_url}\n\n"
-        "This link expires in 30 minutes. If you did not request this, ignore this email."
-    )
-    try:
-        with smtplib.SMTP(host, int(cfg.get("SMTP_PORT", 587)), timeout=15) as smtp:
-            smtp.starttls()
-            user = cfg.get("SMTP_USERNAME", "")
-            pw = cfg.get("SMTP_PASSWORD", "")
-            if user and pw:
-                smtp.login(user, pw)
-            smtp.send_message(msg)
-        return True
-    except Exception as exc:
-        logger.warning("SMTP password reset delivery failed: %s", exc)
-        return False
-
-
 def _issue_user_login_response(user: User, message: str = "Login successful."):
     if user.role == "admin":
         return json_error(
             "Administrators must sign in through the dedicated admin login portal (/api/admin/login).",
             403,
         )
-    raw_token, user_session = create_session_token(user, auth_scope="user")
+    raw_token, raw_refresh, user_session = create_session_token(user, auth_scope="user")
     session.clear()
     session.permanent = True
     session["session_token"] = raw_token
@@ -94,17 +70,44 @@ def _issue_user_login_response(user: User, message: str = "Login successful."):
             "success": True,
             "message": message,
             "token": raw_token,
+            "refresh_token": raw_refresh,
             "expires_at": user_session.expires_at.isoformat(),
+            "refresh_expires_at": user_session.refresh_expires_at.isoformat() if user_session.refresh_expires_at else None,
             "user": user.to_dict(),
         }
     )
 
 
-# ---------- Phone-number & OTP Authentication (/api/auth/*) ----------
+def _resolve_channel_and_target(data: dict) -> tuple[str | None, str | None, str | None]:
+    """Return (channel, normalized_target, error_message)."""
+    explicit_channel = (data.get("channel") or "").strip().lower()
+    raw_email = (data.get("email") or "").strip()
+    raw_phone = (data.get("phone_number") or data.get("phone") or data.get("mobile") or "").strip()
+
+    if explicit_channel == "email" or (not explicit_channel and raw_email and not raw_phone):
+        ok, val = validate_email(raw_email)
+        if not ok:
+            return None, None, val
+        return "email", val, None
+
+    if explicit_channel in {"phone", "sms"} or (not explicit_channel and raw_phone):
+        ok, val = validate_phone_number(raw_phone, _default_cc())
+        if not ok:
+            return None, None, val
+        return "phone", val, None
+
+    return None, None, "Provide a valid email address or mobile number."
+
+
+# ---------- Unified Registration (/api/auth/register) ----------
 @auth_bp.post("/api/auth/register")
 @limiter.limit(_auth_limit)
-def auth_register_phone():
-    """Register a user with mobile number (+ optional email and optional password) and send verification OTP."""
+def auth_register():
+    """Register a user with full name, phone number and/or email, and optional password.
+
+    Attempts real OTP delivery via configured SMS / SMTP provider.
+    Account remains inactive until at least one channel is verified via OTP.
+    """
     data = get_json_body()
     if data is None:
         return json_error("Invalid JSON request body.", 400)
@@ -114,17 +117,24 @@ def auth_register_phone():
         return json_error(name_or_err, 400)
 
     raw_phone = data.get("phone_number") or data.get("phone") or data.get("mobile")
-    ok_phone, phone_or_err = validate_phone_number(raw_phone, _default_cc())
-    if not ok_phone:
-        return json_error(phone_or_err, 400)
+    raw_email = data.get("email")
+
+    phone_val: str | None = None
+    if raw_phone is not None and str(raw_phone).strip():
+        ok_phone, phone_or_err = validate_phone_number(raw_phone, _default_cc())
+        if not ok_phone:
+            return json_error(phone_or_err, 400)
+        phone_val = phone_or_err
 
     email_val: str | None = None
-    raw_email = data.get("email")
     if raw_email is not None and str(raw_email).strip():
         ok_email, email_or_err = validate_email(raw_email)
         if not ok_email:
             return json_error(email_or_err, 400)
         email_val = email_or_err
+
+    if not phone_val and not email_val:
+        return json_error("At least a mobile number or an email address is required.", 400)
 
     pw_hash: str | None = None
     raw_password = data.get("password")
@@ -138,30 +148,37 @@ def auth_register_phone():
     if not ok_lang:
         return json_error(lang_or_err, 400)
 
-    existing_phone = User.query.filter_by(phone_number=phone_or_err).first()
-    if existing_phone is not None:
-        if existing_phone.is_phone_verified:
-            return json_error("An account with this mobile number already exists.", 409)
-        # Allow re-triggering OTP for an unverified registration without duplicating the row
-        user = existing_phone
+    # Check duplicates across verified accounts
+    existing_phone = User.query.filter_by(phone_number=phone_val).first() if phone_val else None
+    existing_email = User.query.filter_by(email=email_val).first() if email_val else None
+
+    if existing_phone and (existing_phone.is_phone_verified or existing_phone.is_active):
+        return json_error("An account with this mobile number already exists.", 409)
+    if existing_email and (existing_email.is_email_verified or existing_email.is_active):
+        return json_error("An account with this email address already exists.", 409)
+    if existing_phone and existing_email and existing_phone.id != existing_email.id:
+        return json_error("That email address is already linked to another pending registration.", 409)
+
+    user = existing_phone or existing_email
+    if user is not None:
         user.name = name_or_err
         user.preferred_language = lang_or_err
-        if email_val and not User.query.filter(User.email == email_val, User.id != user.id).first():
+        if phone_val:
+            user.phone_number = phone_val
+        if email_val:
             user.email = email_val
         if pw_hash:
             user.password_hash = pw_hash
         db.session.commit()
     else:
-        if email_val and User.query.filter_by(email=email_val).first() is not None:
-            return json_error("An account with this email address already exists.", 409)
-        # Account remains inactive until phone OTP is verified; NEVER allow role="admin" here
         user = User(
             name=name_or_err,
             email=email_val,
-            phone_number=phone_or_err,
+            is_email_verified=False,
+            phone_number=phone_val,
             is_phone_verified=False,
             password_hash=pw_hash,
-            role="user",
+            role="user",  # NEVER allow self-registration as admin
             preferred_language=lang_or_err,
             is_active=False,
         )
@@ -172,26 +189,79 @@ def auth_register_phone():
             db.session.rollback()
             return json_error("An account with this mobile number or email already exists.", 409)
 
+    # Attempt real OTP delivery on the preferred channel (default: phone if present, else email)
+    preferred_channel = (data.get("verify_channel") or "").strip().lower()
+    channels_to_try: list[tuple[str, str]] = []
+    if preferred_channel == "email" and email_val:
+        channels_to_try.append(("email", email_val))
+        if phone_val:
+            channels_to_try.append(("phone", phone_val))
+    else:
+        if phone_val:
+            channels_to_try.append(("phone", phone_val))
+        if email_val:
+            channels_to_try.append(("email", email_val))
+
+    otp_sent = False
+    sent_channel = None
+    otp_meta = None
+    last_error = None
+    last_status = 503
+
+    # Only require sending on the primary channel (don't spam both unless requested)
+    primary_chan, primary_dest = channels_to_try[0]
     try:
         otp_meta = issue_and_send_otp(
-            phone_number=phone_or_err,
+            channel=primary_chan,
+            destination=primary_dest,
             purpose="registration",
             user_id=user.id,
             ip_address=request.remote_addr or "",
         )
+        otp_sent = True
+        sent_channel = primary_chan
     except OTPError as exc:
-        extra = {"retry_after_seconds": exc.retry_after} if exc.retry_after else {}
-        return json_error(str(exc), exc.status, otp_sent=False, phone_masked=mask_phone(phone_or_err), **extra)
+        last_error = str(exc)
+        last_status = exc.status
+        # If primary failed with 503 (provider unconfigured) and secondary exists, try secondary
+        if exc.status == 503 and len(channels_to_try) > 1:
+            sec_chan, sec_dest = channels_to_try[1]
+            try:
+                otp_meta = issue_and_send_otp(
+                    channel=sec_chan,
+                    destination=sec_dest,
+                    purpose="registration",
+                    user_id=user.id,
+                    ip_address=request.remote_addr or "",
+                )
+                otp_sent = True
+                sent_channel = sec_chan
+            except OTPError as exc2:
+                last_error = str(exc2)
+                last_status = exc2.status
 
+    if not otp_sent:
+        return json_error(
+            last_error or "Verification OTP delivery is currently unavailable.",
+            last_status,
+            otp_sent=False,
+            phone_masked=mask_phone(phone_val),
+            email_masked=mask_email(email_val),
+        )
+
+    masked_dest = mask_email(email_val) if sent_channel == "email" else mask_phone(phone_val)
     return (
         jsonify(
             {
                 "success": True,
-                "message": f"Verification OTP sent to {mask_phone(phone_or_err)}. Verify to activate your account.",
+                "message": f"Verification OTP sent to {masked_dest}. Verify to activate your account.",
                 "requires_verification": True,
                 "otp_sent": True,
-                "phone_number": phone_or_err,
-                "phone_masked": mask_phone(phone_or_err),
+                "verification_channel": sent_channel,
+                "phone_number": phone_val,
+                "phone_masked": mask_phone(phone_val),
+                "email": email_val,
+                "email_masked": mask_email(email_val),
                 "expires_in_seconds": otp_meta["expires_in_seconds"],
                 "resend_cooldown_seconds": otp_meta["resend_cooldown_seconds"],
                 "user": user.to_dict(mask_contact=True),
@@ -201,48 +271,58 @@ def auth_register_phone():
     )
 
 
+# ---------- Send / Verify OTP (Phone SMS & Email SMTP) ----------
 @auth_bp.post("/api/auth/send-otp")
 @limiter.limit(_otp_send_limit)
 def auth_send_otp():
-    """Send or resend an OTP for registration verification or login."""
+    """Send or resend a 6-digit OTP via SMS (phone) or SMTP (email)."""
     data = get_json_body()
     if data is None:
         return json_error("Invalid JSON request body.", 400)
 
-    raw_phone = data.get("phone_number") or data.get("phone") or data.get("mobile")
-    ok_phone, phone_or_err = validate_phone_number(raw_phone, _default_cc())
-    if not ok_phone:
-        return json_error(phone_or_err, 400)
+    channel, target, err = _resolve_channel_and_target(data)
+    if err or not channel or not target:
+        return json_error(err or "Valid email or mobile number is required.", 400)
 
     purpose = (data.get("purpose") or "login").strip().lower()
-    if purpose not in {"registration", "login"}:
-        return json_error("Field 'purpose' must be either 'registration' or 'login'.", 400)
+    if purpose not in {"registration", "login", "verify_email", "verify_phone"}:
+        return json_error("Invalid OTP purpose.", 400)
 
-    user = User.query.filter_by(phone_number=phone_or_err).first()
-    if purpose == "registration":
+    user = (
+        User.query.filter_by(phone_number=target).first()
+        if channel == "phone"
+        else User.query.filter_by(email=target).first()
+    )
+    masked = mask_phone(target) if channel == "phone" else mask_email(target)
+
+    if purpose in {"registration", "verify_email", "verify_phone"}:
         if user is None:
-            return json_error("No pending registration found for this mobile number.", 404)
-        if user.is_phone_verified:
-            return json_error("This mobile number is already verified. Please log in.", 409)
+            return json_error(f"No account found for this {'mobile number' if channel == 'phone' else 'email address'}.", 404)
+        if channel == "phone" and user.is_phone_verified and purpose in {"registration", "verify_phone"}:
+            return json_error("This mobile number is already verified.", 409)
+        if channel == "email" and user.is_email_verified and purpose in {"registration", "verify_email"}:
+            return json_error("This email address is already verified.", 409)
     else:
-        # Block admins from OTP user-login path; avoid leaking account existence for non-admin numbers
         if user is not None and user.role == "admin":
             return json_error("Administrators must sign in through the dedicated admin login portal.", 403)
-        if user is None or not user.is_active or not user.is_phone_verified:
-            return (
-                jsonify(
-                    {
-                        "success": True,
-                        "message": "If this mobile number is registered and verified, a login OTP has been sent.",
-                        "phone_masked": mask_phone(phone_or_err),
-                    }
-                ),
-                200,
+        verified_ok = bool(user and user.is_active and (user.is_phone_verified if channel == "phone" else user.is_email_verified))
+        if not verified_ok:
+            # Non-enumerating response
+            return jsonify(
+                {
+                    "success": True,
+                    "message": "If this account is registered and verified, a login OTP has been sent.",
+                    "channel": channel,
+                    "destination_masked": masked,
+                    "phone_masked": mask_phone(target) if channel == "phone" else None,
+                    "email_masked": mask_email(target) if channel == "email" else None,
+                }
             )
 
     try:
         otp_meta = issue_and_send_otp(
-            phone_number=phone_or_err,
+            channel=channel,
+            destination=target,
             purpose=purpose,
             user_id=user.id if user else None,
             ip_address=request.remote_addr or "",
@@ -254,8 +334,11 @@ def auth_send_otp():
     return jsonify(
         {
             "success": True,
-            "message": f"A verification code has been sent to {mask_phone(phone_or_err)}.",
-            "phone_masked": mask_phone(phone_or_err),
+            "message": f"A verification code has been sent to {masked}.",
+            "channel": channel,
+            "destination_masked": masked,
+            "phone_masked": mask_phone(target) if channel == "phone" else None,
+            "email_masked": mask_email(target) if channel == "email" else None,
             "purpose": purpose,
             "expires_in_seconds": otp_meta["expires_in_seconds"],
             "resend_cooldown_seconds": otp_meta["resend_cooldown_seconds"],
@@ -266,50 +349,59 @@ def auth_send_otp():
 @auth_bp.post("/api/auth/verify-otp")
 @limiter.limit(_auth_limit)
 def auth_verify_otp():
-    """Verify OTP to activate a registered phone account or complete OTP login."""
+    """Verify a phone or email OTP to activate an account, confirm contact, or log in."""
     data = get_json_body()
     if data is None:
         return json_error("Invalid JSON request body.", 400)
 
-    raw_phone = data.get("phone_number") or data.get("phone") or data.get("mobile")
-    ok_phone, phone_or_err = validate_phone_number(raw_phone, _default_cc())
-    if not ok_phone:
-        return json_error(phone_or_err, 400)
+    channel, target, err = _resolve_channel_and_target(data)
+    if err or not channel or not target:
+        return json_error(err or "Valid email or mobile number is required.", 400)
 
     purpose = (data.get("purpose") or "registration").strip().lower()
-    if purpose not in {"registration", "login"}:
-        return json_error("Field 'purpose' must be either 'registration' or 'login'.", 400)
+    if purpose not in {"registration", "login", "verify_email", "verify_phone"}:
+        return json_error("Invalid OTP purpose.", 400)
 
     otp_code = str(data.get("otp") or data.get("code") or "").strip()
 
     try:
-        verify_otp_code(phone_or_err, purpose, otp_code)
+        verify_otp_code(channel=channel, destination=target, purpose=purpose, otp_code=otp_code)
     except OTPError as exc:
         return json_error(str(exc), exc.status)
 
-    user = User.query.filter_by(phone_number=phone_or_err).first()
+    user = (
+        User.query.filter_by(phone_number=target).first()
+        if channel == "phone"
+        else User.query.filter_by(email=target).first()
+    )
     if user is None:
-        return json_error("Account not found for this mobile number.", 404)
+        return json_error("Account not found.", 404)
 
     if user.role == "admin":
         return json_error("Administrators must sign in through the dedicated admin login portal.", 403)
 
-    if purpose == "registration" or not user.is_phone_verified:
+    if channel == "phone":
         user.is_phone_verified = True
+    else:
+        user.is_email_verified = True
+
+    if purpose in {"registration", "verify_email", "verify_phone"}:
         user.is_active = True
-        db.session.commit()
+    db.session.commit()
 
     if not user.is_active:
         return json_error("This account is disabled. Please contact an administrator.", 403)
 
-    msg = "Mobile number verified and account activated." if purpose == "registration" else "Login successful."
+    label = "Mobile number" if channel == "phone" else "Email address"
+    msg = f"{label} verified successfully." if purpose != "login" else "Login successful."
     return _issue_user_login_response(user, message=msg)
 
 
+# ---------- Independent Login (Email OR Phone, Password OR OTP) ----------
 @auth_bp.post("/api/auth/login")
 @limiter.limit(_auth_limit)
 def auth_login():
-    """Unified user login supporting Phone+OTP, Phone+Password, or Email+Password."""
+    """Unified user login supporting Phone+OTP, Phone+Password, Email+OTP, or Email+Password."""
     data = get_json_body()
     if data is None:
         return json_error("Invalid JSON request body.", 400)
@@ -319,7 +411,7 @@ def auth_login():
     otp_code = data.get("otp") or data.get("code")
     password = data.get("password")
 
-    # Mode 1 & 2: Phone number login (OTP or password)
+    # Mode 1 & 2: Phone number login
     if raw_phone:
         ok_phone, phone_or_err = validate_phone_number(raw_phone, _default_cc())
         if not ok_phone:
@@ -334,7 +426,7 @@ def auth_login():
 
         if otp_code is not None and str(otp_code).strip():
             try:
-                verify_otp_code(phone_or_err, "login", str(otp_code))
+                verify_otp_code(channel="phone", destination=phone_or_err, purpose="login", otp_code=str(otp_code))
             except OTPError as exc:
                 return json_error(str(exc), exc.status)
             if user is None or not user.is_active or not user.is_phone_verified:
@@ -358,20 +450,150 @@ def auth_login():
 
         return json_error("Provide either an OTP or a password with your mobile number.", 400)
 
-    # Mode 3: Email + Password login (preserves compatibility with existing frontend)
+    # Mode 3 & 4: Email login (OTP or Password)
     if raw_email:
         ok_email, email_or_err = validate_email(raw_email)
-        if not ok_email or not isinstance(password, str) or not password:
-            return json_error("Valid email and password are required.", 400)
+        if not ok_email:
+            return json_error(email_or_err, 400)
 
         user = User.query.filter_by(email=email_or_err).first()
-        if user is None or not user.password_hash or not user.is_active:
-            return json_error("Incorrect email or password.", 401)
-        if not bcrypt.check_password_hash(user.password_hash, password):
-            return json_error("Incorrect email or password.", 401)
-        return _issue_user_login_response(user)
+        if user is not None and user.role == "admin":
+            return json_error(
+                "Administrators must sign in through the dedicated admin login portal (/api/admin/login).",
+                403,
+            )
 
-    return json_error("Provide a mobile number (with OTP or password) or an email and password.", 400)
+        if otp_code is not None and str(otp_code).strip():
+            try:
+                verify_otp_code(channel="email", destination=email_or_err, purpose="login", otp_code=str(otp_code))
+            except OTPError as exc:
+                return json_error(str(exc), exc.status)
+            if user is None or not user.is_active or not user.is_email_verified:
+                return json_error("Account email is not verified or active.", 403)
+            return _issue_user_login_response(user)
+
+        if isinstance(password, str) and password:
+            if user is None or not user.password_hash or not user.is_active:
+                return json_error("Incorrect email or password.", 401)
+            if not bcrypt.check_password_hash(user.password_hash, password):
+                return json_error("Incorrect email or password.", 401)
+            return _issue_user_login_response(user)
+
+        return json_error("Provide either an OTP or a password with your email address.", 400)
+
+    return json_error("Provide a mobile number or email address with a password or OTP.", 400)
+
+
+# ---------- Session Refresh, Info & Logout All ----------
+@auth_bp.post("/api/auth/refresh")
+@limiter.limit(_auth_limit)
+def auth_refresh():
+    """Rotate access & refresh tokens without requiring the user to re-enter credentials."""
+    data = get_json_body() or {}
+    raw_refresh = (data.get("refresh_token") or "").strip()
+    if not raw_refresh:
+        return json_error("Field 'refresh_token' is required.", 400)
+
+    rotated = rotate_session_tokens(raw_refresh, required_scope="user")
+    if rotated is None:
+        return json_error("Invalid or expired refresh token. Please log in again.", 401)
+
+    new_access, new_refresh, user_session, user = rotated
+    session.clear()
+    session.permanent = True
+    session["session_token"] = new_access
+
+    return jsonify(
+        {
+            "success": True,
+            "token": new_access,
+            "refresh_token": new_refresh,
+            "expires_at": user_session.expires_at.isoformat(),
+            "refresh_expires_at": user_session.refresh_expires_at.isoformat() if user_session.refresh_expires_at else None,
+            "user": user.to_dict(),
+        }
+    )
+
+
+@auth_bp.get("/api/auth/session")
+@login_required
+def auth_session_info():
+    user = get_current_user()
+    sess = get_current_session()
+    active_count = UserSession.query.filter_by(user_id=user.id, revoked=False).count()
+    return jsonify(
+        {
+            "success": True,
+            "user": user.to_dict(include_stats=True),
+            "session": {
+                "scope": sess.auth_scope if sess else "user",
+                "created_at": iso_utc(sess.created_at) if sess else None,
+                "expires_at": iso_utc(sess.expires_at) if sess else None,
+                "active_sessions_count": active_count,
+            },
+        }
+    )
+
+
+@auth_bp.post("/api/auth/logout-all")
+@login_required
+def auth_logout_all():
+    user = get_current_user()
+    revoked = UserSession.query.filter_by(user_id=user.id, revoked=False).update({"revoked": True})
+    db.session.commit()
+    session.clear()
+    return jsonify({"success": True, "message": "Signed out from all devices.", "revoked_sessions": revoked})
+
+
+@auth_bp.post("/api/auth/change-password")
+@login_required
+@limiter.limit(_auth_limit)
+def auth_change_password():
+    user = get_current_user()
+    data = get_json_body()
+    if data is None:
+        return json_error("Invalid JSON request body.", 400)
+
+    new_pw = data.get("new_password") or data.get("password")
+    ok_pw, pw_err = validate_password(new_pw)
+    if not ok_pw:
+        return json_error(pw_err, 400)
+
+    if user.password_hash:
+        current_pw = data.get("current_password")
+        if not isinstance(current_pw, str) or not current_pw:
+            return json_error("Current password is required.", 400)
+        if not bcrypt.check_password_hash(user.password_hash, current_pw):
+            return json_error("Current password is incorrect.", 401)
+
+    user.password_hash = bcrypt.generate_password_hash(new_pw).decode("utf-8")
+    current_sess = get_current_session()
+    q = UserSession.query.filter(UserSession.user_id == user.id, UserSession.revoked.is_(False))
+    if current_sess is not None:
+        q = q.filter(UserSession.id != current_sess.id)
+    q.update({"revoked": True}, synchronize_session=False)
+    db.session.commit()
+    return jsonify({"success": True, "message": "Password updated successfully. Other devices were signed out."})
+
+
+@auth_bp.delete("/api/auth/account")
+@login_required
+@limiter.limit(_auth_limit)
+def auth_delete_account():
+    user = get_current_user()
+    if user.role == "admin":
+        return json_error("Administrator accounts cannot be self-deleted here.", 403)
+    data = get_json_body() or {}
+    if not data.get("confirm"):
+        return json_error("Please confirm account deletion ('confirm': true).", 400)
+    if user.password_hash:
+        pw = data.get("password")
+        if not isinstance(pw, str) or not bcrypt.check_password_hash(user.password_hash, pw):
+            return json_error("Incorrect password confirmation.", 401)
+    db.session.delete(user)
+    db.session.commit()
+    session.clear()
+    return jsonify({"success": True, "message": "Your account and associated chat history have been permanently deleted."})
 
 
 # ---------- Legacy / Existing Frontend Compatible Routes (/api/*) ----------
@@ -382,9 +604,8 @@ def register():
     if data is None:
         return json_error("Invalid JSON request body.", 400)
 
-    # Delegate transparently if a phone number without email is sent to /api/register
     if (data.get("phone_number") or data.get("phone") or data.get("mobile")) and not data.get("email"):
-        return auth_register_phone()
+        return auth_register()
 
     ok_name, name_or_err = validate_name(data.get("name"))
     if not ok_name:
@@ -406,11 +627,10 @@ def register():
         return json_error("An account with this email address already exists.", 409)
 
     pw_hash = bcrypt.generate_password_hash(data["password"]).decode("utf-8")
-
-    # Never allow self-registration to choose an admin role
     user = User(
         name=name_or_err,
         email=email_or_err,
+        is_email_verified=False,
         password_hash=pw_hash,
         role="user",
         preferred_language=lang_or_err,
@@ -478,8 +698,87 @@ def update_profile():
             return json_error(lang_or_err, 400)
         user.preferred_language = lang_or_err
 
+    if "email" in data:
+        raw_em = (data.get("email") or "").strip()
+        if raw_em and raw_em.lower() != (user.email or ""):
+            ok_em, em_or_err = validate_email(raw_em)
+            if not ok_em:
+                return json_error(em_or_err, 400)
+            if User.query.filter(User.email == em_or_err, User.id != user.id).first():
+                return json_error("Email address is already in use.", 409)
+            user.email = em_or_err
+            user.is_email_verified = False
+
+    if "phone_number" in data:
+        raw_ph = (data.get("phone_number") or "").strip()
+        if raw_ph:
+            ok_ph, ph_or_err = validate_phone_number(raw_ph, _default_cc())
+            if not ok_ph:
+                return json_error(ph_or_err, 400)
+            if ph_or_err != (user.phone_number or ""):
+                if User.query.filter(User.phone_number == ph_or_err, User.id != user.id).first():
+                    return json_error("Mobile number is already in use.", 409)
+                user.phone_number = ph_or_err
+                user.is_phone_verified = False
+
     db.session.commit()
-    return jsonify({"success": True, "message": "Profile updated.", "user": user.to_dict()})
+    return jsonify({"success": True, "message": "Profile updated.", "user": user.to_dict(include_stats=True)})
+
+
+@auth_bp.get("/api/user/dashboard")
+@login_required
+def user_dashboard():
+    """Real, database-backed dashboard summary for authenticated users."""
+    from app.models import ChatMessage, ChatSession, Disease, HealthInfo
+    from sqlalchemy import func
+
+    user = get_current_user()
+    sessions = (
+        ChatSession.query.filter_by(user_id=user.id)
+        .order_by(ChatSession.updated_at.desc(), ChatSession.id.desc())
+        .limit(5)
+        .all()
+    )
+    total_conversations = ChatSession.query.filter_by(user_id=user.id).count()
+    total_questions = (
+        db.session.query(func.count(ChatMessage.id))
+        .join(ChatSession, ChatMessage.session_pk == ChatSession.id)
+        .filter(ChatSession.user_id == user.id, ChatMessage.role == "user")
+        .scalar()
+        or 0
+    )
+
+    disease_cats = (
+        db.session.query(Disease.category, func.count(Disease.id))
+        .group_by(Disease.category)
+        .order_by(Disease.category.asc())
+        .all()
+    )
+    articles = [
+        a.to_dict()
+        for a in HealthInfo.query.order_by(HealthInfo.id.desc()).limit(6).all()
+    ]
+
+    return jsonify(
+        {
+            "success": True,
+            "user": user.to_dict(include_stats=True),
+            "stats": {
+                "total_conversations": total_conversations,
+                "total_questions": int(total_questions),
+                "total_diseases_available": Disease.query.count(),
+                "total_articles_available": HealthInfo.query.count(),
+            },
+            "recent_conversations": [s.to_dict(include_messages=False) for s in sessions],
+            "categories": [{"name": c, "count": int(cnt)} for c, cnt in disease_cats],
+            "articles": articles,
+            "verification": {
+                "email_verified": bool(user.is_email_verified),
+                "phone_verified": bool(user.is_phone_verified),
+                "email_provider_configured": get_email_status(current_app.config)["configured"],
+            },
+        }
+    )
 
 
 @auth_bp.post("/api/forgot-password")
@@ -494,9 +793,9 @@ def forgot_password():
     if not ok_email:
         return json_error(email_or_err, 400)
 
-    smtp_configured = bool(current_app.config.get("SMTP_HOST") and current_app.config.get("SMTP_FROM_EMAIL"))
+    email_status = get_email_status(current_app.config)
     user = User.query.filter_by(email=email_or_err, is_active=True).first()
-    if user is not None and smtp_configured:
+    if user is not None and email_status["configured"]:
         raw_token = secrets.token_urlsafe(32)
         reset_entry = PasswordResetToken(
             user_id=user.id,
@@ -505,16 +804,19 @@ def forgot_password():
         )
         db.session.add(reset_entry)
         db.session.commit()
-        _send_reset_email(user.email, raw_token)
+        try:
+            send_password_reset_email(user.email, raw_token, current_app.config)
+        except EmailUnavailableError:
+            logger.warning("Password reset email delivery failed.")
 
-    if smtp_configured:
+    if email_status["configured"]:
         message = "If this email is registered, password reset instructions have been sent."
     else:
         message = (
             "If this email is registered, password reset requires email (SMTP) configuration on the server. "
             "Please contact your administrator for account recovery."
         )
-    return jsonify({"success": True, "message": message})
+    return jsonify({"success": True, "message": message, "smtp_configured": email_status["configured"]})
 
 
 @auth_bp.post("/api/reset-password")

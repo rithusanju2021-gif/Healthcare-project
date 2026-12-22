@@ -26,6 +26,9 @@ def _configure_logging(app: Flask) -> None:
         level=level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    # Keep verbose third-party HTTP/SDK loggers quiet so request payloads never flood logs
+    for noisy in ("groq", "httpx", "httpcore", "urllib3", "openai", "google"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def _register_error_handlers(app: Flask) -> None:
@@ -92,6 +95,10 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     # Enforce strict config validation in production
     if app.config.get("ENV") == "production" and not app.config.get("TESTING"):
         cfg_class.validate()
+        if app.config.get("SMS_PROVIDER") == "none":
+            app.logger.warning("Production notice: SMS_PROVIDER is 'none'; phone OTP endpoints will return HTTP 503.")
+        if not app.config.get("SMTP_HOST"):
+            app.logger.warning("Production notice: SMTP_HOST is empty; email OTP and password reset emails will not send.")
 
     _configure_logging(app)
 
@@ -101,7 +108,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     cors.init_app(
         app,
         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
-        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "Accept"],
         supports_credentials=True,
     )

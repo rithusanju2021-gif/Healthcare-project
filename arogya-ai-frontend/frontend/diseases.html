@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Disease Awareness · Arogya AI</title>
-  <meta name="description" content="Search common diseases and read their symptoms and prevention steps.">
+  <title>Health Awareness Library · Arogya AI</title>
+  <meta name="description" content="Explore common diseases, symptoms, prevention steps, and verified public health education articles.">
   <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
@@ -14,20 +14,44 @@
   <div id="site-header"></div>
   <main id="main">
     <section class="page-hero"><div class="container">
-      <h1 data-i18n="page.diseases">Disease Awareness</h1>
-      <p>Search common diseases and learn their symptoms and how to prevent them. This is general information, not a diagnosis.</p>
+      <span class="eyebrow"><i class="fa-solid fa-book-medical" aria-hidden="true"></i> WHO &amp; MoHFW Curated</span>
+      <h1 style="margin-top:.6rem" data-i18n="page.diseases">Health Awareness Library</h1>
+      <p>Search common diseases and read verified education guides on nutrition, hygiene, vaccination, screening, and prevention. General information only — not a diagnosis.</p>
     </div></section>
     <section class="container" style="padding-bottom:2rem">
-      <div class="search-box"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <label class="sr-only" for="diseaseSearch">Search diseases</label>
-        <input class="input" id="diseaseSearch" type="search" placeholder="Search by name, symptom or category" autocomplete="off"></div>
-      <div class="chip-row" id="categoryFilters" role="group" aria-label="Filter by category" style="margin:1rem 0"></div>
-      <div class="alert alert-warning" id="sourceBanner" hidden style="margin-bottom:1rem"><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i><span id="bannerText"></span><button class="btn btn-secondary btn-sm" id="retryLoad" type="button">Retry</button></div>
-      <p class="muted" id="resultCount" role="status" style="font-size:.9rem"></p>
-      <div class="grid grid-3" id="diseaseGrid"></div>
-      <div class="state-box" id="emptyState" hidden><i class="fa-solid fa-magnifying-glass big" aria-hidden="true"></i><p>No diseases match your search.</p><button class="btn btn-secondary" id="clearSearch" type="button">Clear search and filters</button></div>
+      <div class="sub-tabs" role="tablist" aria-label="Library sections">
+        <button class="sub-tab active" role="tab" aria-selected="true" data-lib-tab="diseases" type="button">
+          <i class="fa-solid fa-virus" aria-hidden="true"></i> Diseases
+        </button>
+        <button class="sub-tab" role="tab" aria-selected="false" data-lib-tab="articles" type="button">
+          <i class="fa-solid fa-newspaper" aria-hidden="true"></i> Education Articles
+        </button>
+      </div>
+
+      <!-- Diseases view -->
+      <div id="diseasesPanel">
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <label class="sr-only" for="diseaseSearch">Search diseases</label>
+          <input class="input" id="diseaseSearch" type="search" placeholder="Search by name, symptom or category" autocomplete="off"></div>
+        <div class="chip-row" id="categoryFilters" role="group" aria-label="Filter by category" style="margin:1rem 0"></div>
+        <div class="alert alert-warning" id="sourceBanner" hidden style="margin-bottom:1rem"><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i><span id="bannerText"></span><button class="btn btn-secondary btn-sm" id="retryLoad" type="button">Retry</button></div>
+        <p class="muted" id="resultCount" role="status" style="font-size:.9rem"></p>
+        <div class="grid grid-3" id="diseaseGrid"></div>
+        <div class="state-box" id="emptyState" hidden><i class="fa-solid fa-magnifying-glass big" aria-hidden="true"></i><p>No diseases match your search.</p><button class="btn btn-secondary" id="clearSearch" type="button">Clear search and filters</button></div>
+      </div>
+
+      <!-- Education Articles view -->
+      <div id="articlesPanel" hidden>
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <label class="sr-only" for="articleSearch">Search health articles</label>
+          <input class="input" id="articleSearch" type="search" placeholder="Search hygiene, vaccination, nutrition, screening…" autocomplete="off"></div>
+        <div class="chip-row" id="articleCatFilters" style="margin:1rem 0"></div>
+        <div class="grid grid-3" id="articleGrid"></div>
+        <div class="state-box" id="articleEmpty" hidden><i class="fa-solid fa-book-open big" aria-hidden="true"></i><p>No health education articles match your search.</p></div>
+      </div>
     </section>
   </main>
+
   <div class="modal-backdrop" id="diseaseModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-head"><div><span class="badge" id="modalCategory"></span><h2 id="modalTitle" style="margin-top:.4rem"></h2></div>

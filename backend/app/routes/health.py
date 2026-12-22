@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.extensions import db
 from app.models import Disease, FAQ, Language
 from app.services.ai_provider import get_provider_status
+from app.services.email_service import get_email_status
 from app.services.safety import DISCLAIMER_EN
 from app.services.sms import get_sms_status
 
@@ -45,6 +46,7 @@ def health_check():
                 "supported_languages": enabled_langs or list(current_app.config.get("SUPPORTED_LANGUAGES", ())),
                 "ai_providers": get_provider_status(current_app.config),
                 "sms_provider": get_sms_status(current_app.config),
+                "email_provider": get_email_status(current_app.config),
                 "disclaimer": DISCLAIMER_EN,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }

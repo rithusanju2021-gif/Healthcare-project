@@ -9,7 +9,7 @@ from sqlalchemy import or_
 
 from app.auth_utils import admin_required, get_json_body, json_error, validate_language
 from app.extensions import db
-from app.models import Disease, DiseaseTranslation, Prevention, Source, Symptom, WarningSign
+from app.models import Disease, DiseaseTranslation, HealthInfo, Prevention, Source, Symptom, WarningSign
 from app.services.audit import record_disease_search
 from app.services.nlp_engine import invalidate_nlp_index
 
@@ -312,3 +312,51 @@ def delete_disease(id_or_slug: str):
     db.session.commit()
     invalidate_nlp_index()
     return jsonify({"success": True, "message": "Disease deleted."})
+
+
+# ---------- Public Health Awareness Articles (Health Library) ----------
+@diseases_bp.get("/api/health-info")
+def list_public_health_info():
+    """Return verified public health education articles for the library & dashboard."""
+    ok_lang, lang_or_err = validate_language(
+        request.args.get("lang") or request.args.get("language"),
+        default="en",
+    )
+    if not ok_lang:
+        return json_error(lang_or_err, 400)
+
+    category = (request.args.get("category") or "").strip()
+    q = (request.args.get("q") or "").strip().lower()
+
+    query = HealthInfo.query
+    if category and category.lower() != "all":
+        query = query.filter(HealthInfo.category.ilike(f"%{category}%"))
+
+    rows = query.order_by(HealthInfo.category.asc(), HealthInfo.id.desc()).all()
+    if q:
+        rows = [
+            r for r in rows
+            if q in f"{r.title} {r.category} {r.content}".lower()
+        ]
+
+    # Prefer requested language rows if available, otherwise include English verified articles
+    lang_rows = [r for r in rows if r.language == lang_or_err]
+    items = [r.to_dict() for r in (lang_rows if lang_rows else rows)]
+    categories = sorted({r.category for r in HealthInfo.query.all() if r.category})
+    return jsonify(
+        {
+            "success": True,
+            "count": len(items),
+            "categories": categories,
+            "articles": items,
+            "items": items,
+        }
+    )
+
+
+@diseases_bp.get("/api/health-info/<int:info_id>")
+def get_public_health_info(info_id: int):
+    entry = db.session.get(HealthInfo, info_id)
+    if entry is None:
+        return json_error("Health article not found.", 404)
+    return jsonify({"success": True, "article": entry.to_dict()})

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login · Arogya AI</title>
-  <meta name="description" content="Log in with mobile OTP, mobile password, or email to save your chat history.">
+  <meta name="description" content="Log in independently using your email or mobile number with password or OTP.">
   <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
@@ -14,28 +14,49 @@
   <div id="site-header"></div>
   <main id="main"><div class="container">
     <section class="card form-card">
-      <h1 style="font-size:1.6rem" data-i18n="page.login">Login</h1>
-      <p class="muted">Log in with your mobile number (OTP or password) or email.</p>
+      <div style="text-align:center;margin-bottom:1.1rem">
+        <div class="icon-tile" style="margin:0 auto .75rem"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i></div>
+        <h1 style="font-size:1.65rem" data-i18n="page.login">Login</h1>
+        <p class="muted" style="margin:0">Sign in independently with Email or Mobile Number.</p>
+      </div>
 
-      <div class="auth-mode-tabs" role="tablist" aria-label="Login method" style="display:flex;gap:.5rem;margin-bottom:1rem">
-        <button type="button" class="btn btn-primary btn-sm" role="tab" aria-selected="true" data-login-mode="phone-otp">Mobile OTP</button>
-        <button type="button" class="btn btn-secondary btn-sm" role="tab" aria-selected="false" data-login-mode="phone-pw">Mobile Password</button>
-        <button type="button" class="btn btn-secondary btn-sm" role="tab" aria-selected="false" data-login-mode="email">Email</button>
+      <div class="auth-mode-tabs" role="tablist" aria-label="Login method">
+        <button type="button" role="tab" aria-selected="true" data-login-mode="email-pw">Email</button>
+        <button type="button" role="tab" aria-selected="false" data-login-mode="phone-pw">Mobile</button>
+        <button type="button" role="tab" aria-selected="false" data-login-mode="phone-otp">Phone OTP</button>
+        <button type="button" role="tab" aria-selected="false" data-login-mode="email-otp">Email OTP</button>
       </div>
 
       <form id="loginForm" novalidate>
         <div class="alert alert-error form-alert" role="alert" hidden style="margin-bottom:1rem"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span></span></div>
         <div class="alert alert-success" id="loginInfo" role="status" hidden style="margin-bottom:1rem"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span></span></div>
 
-        <!-- Phone input (used in phone-otp and phone-pw modes) -->
-        <div id="phoneFieldGroup" class="form-field">
+        <!-- Email field -->
+        <div id="emailFieldGroup" class="form-field">
+          <label for="email">Email address</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="emailError">
+          <p class="field-error" id="emailError"></p>
+        </div>
+
+        <!-- Phone field -->
+        <div id="phoneFieldGroup" class="form-field" hidden>
           <label for="phone">Mobile number</label>
           <input class="input" id="phone" name="phone" type="tel" autocomplete="tel" placeholder="9876543210 or +919876543210" aria-describedby="phoneError">
           <p class="field-error" id="phoneError"></p>
         </div>
 
-        <!-- OTP group (used in phone-otp mode) -->
-        <div id="otpFieldGroup" class="form-field">
+        <!-- Password field -->
+        <div id="passwordFieldGroup" class="form-field">
+          <label for="password">Password</label>
+          <div class="input-group">
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password" aria-describedby="passwordError">
+            <button type="button" data-toggle-password="password" aria-label="Show password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+          </div>
+          <p class="field-error" id="passwordError"></p>
+        </div>
+
+        <!-- OTP field -->
+        <div id="otpFieldGroup" class="form-field" hidden>
           <div class="row-between" style="margin-bottom:.35rem">
             <label for="loginOtp" style="margin:0">6-digit OTP</label>
             <button type="button" class="btn btn-secondary btn-sm" id="sendLoginOtpBtn">Send OTP</button>
@@ -44,40 +65,18 @@
           <p class="field-error" id="loginOtpError"></p>
         </div>
 
-        <!-- Email input (used in email mode) -->
-        <div id="emailFieldGroup" class="form-field" hidden>
-          <label for="email">Email</label>
-          <input class="input" id="email" name="email" type="email" autocomplete="email" aria-describedby="emailError">
-          <p class="field-error" id="emailError"></p>
-        </div>
-
-        <!-- Password input (used in phone-pw and email modes) -->
-        <div id="passwordFieldGroup" class="form-field" hidden>
-          <label for="password">Password</label>
-          <div class="input-group"><input class="input" id="password" name="password" type="password" autocomplete="current-password" aria-describedby="passwordError">
-            <button type="button" data-toggle-password="password" aria-label="Show password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button></div>
-          <p class="field-error" id="passwordError"></p>
-        </div>
-
-        <div class="row-between" style="margin-bottom:.75rem">
+        <div class="row-between" style="margin-bottom:.9rem">
           <label class="check"><input type="checkbox" id="remember"> Remember me</label>
-          <a href="#" id="forgotLink">Forgot password?</a>
+          <a href="forgot-password.html">Forgot password?</a>
         </div>
-        <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Verify OTP &amp; Login</button>
+        <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Login with Email</button>
       </form>
-      <p class="muted" style="margin:1.25rem 0 0;text-align:center">New here? <a href="register.html">Create an account</a></p>
+
+      <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);text-align:center;font-size:.9rem" class="muted">
+        New here? <a href="register.html">Create an account</a> · <a href="verify.html">Verify OTP</a>
+      </div>
     </section>
   </div></main>
-  <div class="modal-backdrop" id="forgotModal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle" style="max-width:460px">
-      <div class="modal-head"><h2 id="forgotTitle">Reset your password</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close-modal aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-      <form id="forgotForm" novalidate><div class="modal-body">
-        <p class="muted">Enter your account email and we will send reset instructions.</p>
-        <div class="form-field"><label for="forgotEmail">Email</label><input class="input" id="forgotEmail" type="email" autocomplete="email" required><p class="field-error" id="forgotEmailError"></p></div>
-        <div class="alert" id="forgotMsg" role="status" hidden><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span></span></div>
-      </div><div class="modal-foot"><button class="btn btn-secondary" type="button" data-close-modal>Close</button><button class="btn btn-primary" id="forgotBtn" type="submit">Send instructions</button></div></form>
-    </div>
-  </div>
   <div id="site-footer"></div>
   <script src="js/api.js"></script>
   <script src="js/language.js"></script>

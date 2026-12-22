@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy · Arogya AI</title>
+  <meta name="description" content="How Arogya AI protects user accounts, OTPs, chat privacy, and health awareness data.">
+  <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <section class="page-hero"><div class="container">
+      <span class="eyebrow"><i class="fa-solid fa-lock" aria-hidden="true"></i> Privacy &amp; Security</span>
+      <h1 style="margin-top:.65rem">Privacy Policy</h1>
+      <p>How we collect, protect, limit access to, and delete your account and conversation information.</p>
+    </div></section>
+    <div class="container">
+      <article class="card prose-card">
+        <h2>1. Information We Store</h2>
+        <p>When you create an account, we store your full name, optional email address, optional mobile number, preferred language, and verification flags (<code>is_email_verified</code>, <code>is_phone_verified</code>). When you chat while signed in, messages are saved under your account so you can reopen or delete them on the History page.</p>
+
+        <h2>2. Passwords, OTPs &amp; Sessions</h2>
+        <ul>
+          <li><strong>No plain-text passwords:</strong> Passwords are hashed using bcrypt before storage.</li>
+          <li><strong>No plain-text OTPs:</strong> Six-digit OTP codes are generated cryptographically, hashed with HMAC-SHA256, expire automatically (default 5 minutes), and are never returned in API responses or logs.</li>
+          <li><strong>Token security:</strong> Session and refresh tokens are random opaque tokens stored only as SHA-256 hashes server-side and can be revoked anytime via Logout or "Sign out all devices" on your Profile page.</li>
+        </ul>
+
+        <h2>3. Strict Conversation Privacy</h2>
+        <p>Private conversation history is isolated per user account. Anonymous visitors and other users cannot read, append to, or delete your saved conversations. On the separate Admin Dashboard, aggregate statistics are separated from user identities, phone numbers and emails are masked by default, and any moderation review of a specific transcript requires a written justification that is permanently recorded in the audit log.</p>
+
+        <h2>4. External AI &amp; Messaging Services</h2>
+        <p>All API keys (Google Gemini, OpenAI, SMS providers, SMTP) remain strictly on the backend server and are never exposed to the browser. Do not share sensitive personal identification numbers, financial details, or confidential medical records in chat prompts.</p>
+
+        <h2>5. Retention &amp; Deletion Controls</h2>
+        <p>You can delete any individual conversation from your <a href="history.html">Chat History</a> page, or permanently delete your entire account and associated chat history from <a href="profile.html">Profile &amp; Settings</a>. Administrators also have configurable retention purge controls with full audit logging.</p>
+
+        <h2>6. Contact</h2>
+        <p style="margin-bottom:0">For privacy questions, contact <a id="privacyEmail" href="mailto:contact@your-domain.example">contact@your-domain.example</a> or review our <a href="disclaimer.html">Medical Disclaimer</a>.</p>
+      </article>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/api.js"></script>
+  <script src="js/language.js"></script>
+  <script src="js/main.js"></script>
+  <script>const el = document.getElementById("privacyEmail"); el.href = "mailto:" + CONTACT_EMAIL; el.textContent = CONTACT_EMAIL;</script>
+</body>
+</html>

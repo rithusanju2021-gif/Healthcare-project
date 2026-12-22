@@ -121,22 +121,55 @@ def is_safe_http_url(url: str | None) -> bool:
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
-def create_session_token(user: User, auth_scope: str = "user") -> tuple[str, UserSession]:
-    """Create a DB-backed opaque Bearer/cookie session token with explicit scope."""
+def create_session_token(user: User, auth_scope: str = "user") -> tuple[str, str, UserSession]:
+    """Create a DB-backed opaque access + refresh token pair with explicit scope."""
     raw_token = secrets.token_urlsafe(32)
+    raw_refresh = secrets.token_urlsafe(36)
     expiry_hours = int(current_app.config.get("TOKEN_EXPIRY_HOURS", 24))
+    refresh_days = int(current_app.config.get("REFRESH_TOKEN_EXPIRY_DAYS", 14))
+    now = utcnow()
     user_session = UserSession(
         user_id=user.id,
         token_hash=hash_token(raw_token),
+        refresh_token_hash=hash_token(raw_refresh),
         auth_scope=auth_scope if auth_scope in {"user", "admin"} else "user",
         user_agent=(request.headers.get("User-Agent") or "")[:255],
         ip_address=(request.remote_addr or "")[:64],
-        expires_at=utcnow() + timedelta(hours=expiry_hours),
+        expires_at=now + timedelta(hours=expiry_hours),
+        refresh_expires_at=now + timedelta(days=refresh_days),
     )
-    user.last_active_at = utcnow()
+    user.last_active_at = now
     db.session.add(user_session)
     db.session.commit()
-    return raw_token, user_session
+    return raw_token, raw_refresh, user_session
+
+
+def rotate_session_tokens(raw_refresh_token: str, required_scope: str | None = None) -> tuple[str, str, UserSession, User] | None:
+    """Validate a refresh token and rotate both access and refresh tokens."""
+    if not raw_refresh_token or not isinstance(raw_refresh_token, str):
+        return None
+    digest = hash_token(raw_refresh_token.strip())
+    user_session = UserSession.query.filter_by(refresh_token_hash=digest, revoked=False).first()
+    if user_session is None or user_session.refresh_expires_at is None or _is_expired(user_session.refresh_expires_at):
+        return None
+    if required_scope and user_session.auth_scope != required_scope:
+        return None
+    user = db.session.get(User, user_session.user_id)
+    if user is None or not user.is_active:
+        return None
+
+    new_access = secrets.token_urlsafe(32)
+    new_refresh = secrets.token_urlsafe(36)
+    now = utcnow()
+    expiry_hours = int(current_app.config.get("TOKEN_EXPIRY_HOURS", 24))
+    refresh_days = int(current_app.config.get("REFRESH_TOKEN_EXPIRY_DAYS", 14))
+    user_session.token_hash = hash_token(new_access)
+    user_session.refresh_token_hash = hash_token(new_refresh)
+    user_session.expires_at = now + timedelta(hours=expiry_hours)
+    user_session.refresh_expires_at = now + timedelta(days=refresh_days)
+    user.last_active_at = now
+    db.session.commit()
+    return new_access, new_refresh, user_session, user
 
 
 def extract_raw_token() -> str | None:
