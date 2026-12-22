@@ -666,3 +666,203 @@ class UsageDailyStat(db.Model):
             "feedback_count": self.feedback_count,
             "average_rating": avg_rating,
         }
+
+
+# ---------- Clinical Consultation, Recommendations, Hospitals & Emergency Alerts ----------
+class SymptomRecord(db.Model):
+    """Persistent structured consultation state per chat session (no duplicate Qs)."""
+
+    __tablename__ = "symptom_records"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_pk = db.Column(db.Integer, db.ForeignKey("chat_sessions.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    primary_symptoms_json = db.Column(db.Text, nullable=False, default="[]")
+    secondary_symptoms_json = db.Column(db.Text, nullable=False, default="[]")
+    negated_symptoms_json = db.Column(db.Text, nullable=False, default="[]")
+    duration_text = db.Column(db.String(80), nullable=False, default="")
+    duration_days = db.Column(db.Integer, nullable=True)
+    severity = db.Column(db.String(24), nullable=False, default="unspecified")
+    age_group = db.Column(db.String(24), nullable=False, default="unspecified")
+    medical_history_json = db.Column(db.Text, nullable=False, default="[]")
+    risk_factors_json = db.Column(db.Text, nullable=False, default="[]")
+    followups_asked_json = db.Column(db.Text, nullable=False, default="[]")
+    measured_temp = db.Column(db.String(32), nullable=False, default="")
+    consultation_stage = db.Column(db.String(32), nullable=False, default="gathering")  # gathering | assessment | emergency
+    urgency_level = db.Column(db.String(24), nullable=False, default="routine", index=True)
+    language = db.Column(db.String(10), nullable=False, default="en")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+    def to_dict(self) -> dict:
+        def _j(raw: str) -> list:
+            try:
+                val = json.loads(raw or "[]")
+                return val if isinstance(val, list) else []
+            except (ValueError, TypeError):
+                return []
+
+        return {
+            "primary_symptoms": _j(self.primary_symptoms_json),
+            "secondary_symptoms": _j(self.secondary_symptoms_json),
+            "negated_symptoms": _j(self.negated_symptoms_json),
+            "duration_text": self.duration_text,
+            "duration_days": self.duration_days,
+            "severity": self.severity,
+            "age_group": self.age_group,
+            "medical_history": _j(self.medical_history_json),
+            "risk_factors": _j(self.risk_factors_json),
+            "followups_asked": _j(self.followups_asked_json),
+            "measured_temp": self.measured_temp,
+            "consultation_stage": self.consultation_stage,
+            "urgency_level": self.urgency_level,
+            "language": self.language,
+            "updated_at": iso_utc(self.updated_at),
+        }
+
+
+class PossibleCondition(db.Model):
+    """Preliminary non-diagnostic condition ranking from entropy-weighted Naive Bayes."""
+
+    __tablename__ = "possible_conditions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_pk = db.Column(db.Integer, db.ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    condition_slug = db.Column(db.String(80), nullable=False, index=True)
+    condition_name = db.Column(db.String(150), nullable=False)
+    score = db.Column(db.Float, nullable=False, default=0.0)
+    matching_symptoms_json = db.Column(db.Text, nullable=False, default="[]")
+    missing_symptoms_json = db.Column(db.Text, nullable=False, default="[]")
+    rationale = db.Column(db.Text, nullable=False, default="")
+    urgency_level = db.Column(db.String(24), nullable=False, default="routine")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "slug": self.condition_slug,
+            "name": self.condition_name,
+            "score": round(float(self.score), 3),
+            "matching_symptoms": json.loads(self.matching_symptoms_json or "[]"),
+            "missing_symptoms": json.loads(self.missing_symptoms_json or "[]"),
+            "rationale": self.rationale,
+            "urgency_level": self.urgency_level,
+        }
+
+
+class DoctorRecommendation(db.Model):
+    """Appropriate medical specialist category recommended for a consultation."""
+
+    __tablename__ = "doctor_recommendations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_pk = db.Column(db.Integer, db.ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    specialist = db.Column(db.String(120), nullable=False, index=True)
+    reason = db.Column(db.Text, nullable=False, default="")
+    when_to_consult = db.Column(db.String(255), nullable=False, default="")
+    urgency_level = db.Column(db.String(24), nullable=False, default="routine")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "specialist": self.specialist,
+            "reason": self.reason,
+            "when_to_consult": self.when_to_consult,
+            "urgency_level": self.urgency_level,
+        }
+
+
+class RecommendedTest(db.Model):
+    """Diagnostic test suggestions for discussion with a qualified physician."""
+
+    __tablename__ = "recommended_tests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_pk = db.Column(db.Integer, db.ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    test_name = db.Column(db.String(160), nullable=False)
+    what_it_checks = db.Column(db.Text, nullable=False, default="")
+    why_considered = db.Column(db.Text, nullable=False, default="")
+    recommended_by = db.Column(db.String(120), nullable=False, default="General Physician")
+    requires_evaluation = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "test_name": self.test_name,
+            "what_it_checks": self.what_it_checks,
+            "why_considered": self.why_considered,
+            "recommended_by": self.recommended_by,
+            "requires_evaluation": bool(self.requires_evaluation),
+        }
+
+
+class HospitalRecord(db.Model):
+    """Cache of real, externally verified hospitals (OpenStreetMap / Google Places)."""
+
+    __tablename__ = "hospital_records"
+
+    id = db.Column(db.Integer, primary_key=True)
+    external_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(220), nullable=False, index=True)
+    facility_type = db.Column(db.String(24), nullable=False, default="unknown", index=True)  # government | private | unknown
+    address = db.Column(db.Text, nullable=False, default="")
+    city = db.Column(db.String(120), nullable=False, default="", index=True)
+    pincode = db.Column(db.String(20), nullable=False, default="", index=True)
+    lat = db.Column(db.Float, nullable=False)
+    lon = db.Column(db.Float, nullable=False)
+    phone = db.Column(db.String(64), nullable=False, default="")
+    emergency_capable = db.Column(db.Boolean, nullable=True)
+    specialties = db.Column(db.Text, nullable=False, default="")
+    source_name = db.Column(db.String(80), nullable=False, default="OpenStreetMap")
+    source_url = db.Column(db.String(400), nullable=False, default="")
+    verified_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    def to_dict(self, distance_km: float | None = None) -> dict:
+        data = {
+            "id": self.id,
+            "external_id": self.external_id,
+            "name": self.name,
+            "facility_type": self.facility_type,
+            "address": self.address,
+            "city": self.city,
+            "pincode": self.pincode,
+            "lat": self.lat,
+            "lon": self.lon,
+            "phone": self.phone,
+            "emergency_capable": self.emergency_capable,
+            "specialties": self.specialties,
+            "directions_url": f"https://www.google.com/maps/dir/?api=1&destination={self.lat},{self.lon}",
+            "source_name": self.source_name,
+            "source_url": self.source_url,
+            "verified_at": iso_utc(self.verified_at),
+        }
+        if distance_km is not None:
+            data["distance_km"] = round(distance_km, 2)
+        return data
+
+
+class EmergencyAlert(db.Model):
+    """Privacy-minimized emergency alert records for analytics (no raw message PII)."""
+
+    __tablename__ = "emergency_alerts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_pk = db.Column(db.Integer, db.ForeignKey("chat_sessions.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    alert_type = db.Column(db.String(32), nullable=False, index=True)  # medical_emergency | self_harm
+    matched_category = db.Column(db.String(80), nullable=False, default="red_flag")
+    language = db.Column(db.String(10), nullable=False, default="en", index=True)
+    urgency_level = db.Column(db.String(24), nullable=False, default="emergency")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "alert_type": self.alert_type,
+            "matched_category": self.matched_category,
+            "language": self.language,
+            "urgency_level": self.urgency_level,
+            "created_at": iso_utc(self.created_at),
+        }

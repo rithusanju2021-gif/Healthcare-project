@@ -42,6 +42,7 @@ def _build_chat_messages(
     history: list[dict[str, str]],
     target_lang: str,
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> list[dict[str, str]]:
     messages: list[dict[str, str]] = [
         {"role": "system", "content": build_medical_system_prompt(target_lang)}
@@ -56,6 +57,7 @@ def _build_chat_messages(
         user_message=user_message,
         db_context=context_text,
         medlineplus_context=medlineplus_context,
+        clinical_context=clinical_context,
     )
     messages.append({"role": "user", "content": user_prompt})
     return messages
@@ -108,6 +110,7 @@ def call_groq(
     target_lang: str,
     config: dict[str, Any],
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> str | None:
     """Call Groq Chat Completions API (openai/gpt-oss-120b) via the official groq SDK."""
     api_key = (config.get("GROQ_API_KEY") or "").strip()
@@ -125,6 +128,7 @@ def call_groq(
         history=history,
         target_lang=target_lang,
         medlineplus_context=medlineplus_context,
+        clinical_context=clinical_context,
     )
     completion = client.chat.completions.create(
         model=model,
@@ -143,6 +147,7 @@ def stream_groq(
     target_lang: str,
     config: dict[str, Any],
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> Iterator[str]:
     """Yield text deltas in real time from Groq Chat Completions streaming API."""
     api_key = (config.get("GROQ_API_KEY") or "").strip()
@@ -160,6 +165,7 @@ def stream_groq(
         history=history,
         target_lang=target_lang,
         medlineplus_context=medlineplus_context,
+        clinical_context=clinical_context,
     )
     stream = client.chat.completions.create(
         model=model,
@@ -183,6 +189,7 @@ def call_gemini(
     target_lang: str,
     config: dict[str, Any],
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> str | None:
     """Call Google Gemini API via the google-genai SDK."""
     api_key = (config.get("GEMINI_API_KEY") or "").strip()
@@ -207,6 +214,7 @@ def call_gemini(
         user_message=user_message,
         db_context=context_text,
         medlineplus_context=medlineplus_context,
+        clinical_context=clinical_context,
     )
 
     response = client.models.generate_content(
@@ -229,6 +237,7 @@ def call_openai(
     target_lang: str,
     config: dict[str, Any],
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> str | None:
     """Call OpenAI Chat Completions API via the openai SDK."""
     api_key = (config.get("OPENAI_API_KEY") or "").strip()
@@ -245,6 +254,7 @@ def call_openai(
         history=history,
         target_lang=target_lang,
         medlineplus_context=medlineplus_context,
+        clinical_context=clinical_context,
     )
     completion = client.chat.completions.create(
         model=model,
@@ -263,6 +273,7 @@ def generate_with_ai_api_detailed(
     target_lang: str,
     config: dict[str, Any],
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> tuple[str | None, str | None, list[dict[str, Any]]]:
     """Try configured AI API provider(s) and return (reply_text, provider_name, attempts)."""
     attempts: list[dict[str, Any]] = []
@@ -284,6 +295,7 @@ def generate_with_ai_api_detailed(
                 target_lang,
                 config,
                 medlineplus_context=medlineplus_context,
+                clinical_context=clinical_context,
             )
             latency_ms = int((time.perf_counter() - t0) * 1000)
             if reply:

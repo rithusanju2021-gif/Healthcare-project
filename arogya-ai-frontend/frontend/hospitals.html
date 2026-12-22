@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nearby Hospitals · Arogya AI</title>
+  <meta name="description" content="Find real government and private hospitals near you using live OpenStreetMap / Google Places data.">
+  <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <style>
+    .hospital-map { width: 100%; height: 340px; border-radius: var(--r-lg); border: 1px solid var(--border); background: #eff6ff; overflow: hidden; margin-bottom: 1.5rem; }
+    .hospital-controls { display: grid; gap: .75rem; grid-template-columns: 1fr; }
+    @media (min-width: 760px) { .hospital-controls { grid-template-columns: 2fr 1.2fr 140px auto; align-items: end; } }
+    .hospital-card { display: flex; flex-direction: column; gap: .5rem; }
+    .hospital-card h3 { font-size: 1.08rem; margin: 0; }
+    .hospital-meta { font-size: .88rem; color: var(--muted); display: grid; gap: .25rem; }
+    .hospital-meta i { width: 16px; color: var(--primary); }
+    .hospital-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
+    .hospital-source { font-size: .76rem; color: var(--muted); }
+    .emergency-strip { background: var(--error-soft); border: 1px solid var(--error-border); color: #7F1D1D; border-radius: var(--r-lg); padding: .95rem 1.15rem; margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <section class="page-hero"><div class="container">
+      <span class="eyebrow"><i class="fa-solid fa-hospital" aria-hidden="true"></i> Verified Live Map Lookup</span>
+      <h1 style="margin-top:.55rem">Nearby Government &amp; Private Hospitals</h1>
+      <p>Allow location access or enter your city, area, or 6-digit PIN code to find real hospitals sorted by distance.</p>
+    </div></section>
+
+    <div class="container" style="padding-bottom:2.5rem">
+      <div class="emergency-strip">
+        <div>
+          <strong><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Life-threatening emergency?</strong>
+          In India, call <strong>112</strong> (National Emergency) or <strong>108</strong> (Ambulance) immediately. For mental health crisis, call <strong>Tele-MANAS: 14416</strong>.
+        </div>
+        <a class="btn btn-danger btn-sm" href="tel:112"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call 112</a>
+      </div>
+
+      <section class="card" style="margin-bottom:1.5rem">
+        <div class="row-between" style="margin-bottom:.9rem">
+          <h2 style="font-size:1.15rem;margin:0">Search Location</h2>
+          <button type="button" class="btn btn-cyan btn-sm" id="useLocationBtn">
+            <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Use My Current Location
+          </button>
+        </div>
+
+        <form id="hospitalSearchForm" class="hospital-controls" novalidate>
+          <div class="form-field" style="margin:0">
+            <label for="locationInput">City, area, or PIN code</label>
+            <input class="input" id="locationInput" type="text" placeholder="e.g., Chennai, 600001, Indiranagar Bengaluru">
+          </div>
+          <div class="form-field" style="margin:0">
+            <label for="filterInput">Filter name or specialty</label>
+            <input class="input" id="filterInput" type="search" placeholder="e.g., cardiology, medical college">
+          </div>
+          <div class="form-field" style="margin:0">
+            <label for="radiusSelect">Radius</label>
+            <select class="select" id="radiusSelect">
+              <option value="3000">3 km</option>
+              <option value="8000" selected>8 km</option>
+              <option value="15000">15 km</option>
+              <option value="25000">25 km</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit" id="searchHospBtn">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Find Hospitals
+          </button>
+        </form>
+        <p class="hint" id="hospitalStatusNote" style="margin:.75rem 0 0">Data is retrieved live from OpenStreetMap (or Google Places if configured). Always verify emergency availability and hours by phone.</p>
+      </section>
+
+      <div class="alert alert-error" id="hospitalError" role="alert" hidden style="margin-bottom:1.25rem">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span></span>
+      </div>
+
+      <div id="hospitalMap" class="hospital-map" aria-label="Interactive hospital map" hidden></div>
+
+      <div id="hospitalLoading" class="state-box" hidden>
+        <div class="spinner"></div>
+        <p>Searching verified nearby hospitals…</p>
+      </div>
+
+      <div id="hospitalResults" hidden>
+        <p class="muted" id="hospitalSummary" style="margin-bottom:1.25rem;font-weight:600"></p>
+
+        <section style="margin-bottom:2rem">
+          <div class="row-between">
+            <h2 style="font-size:1.3rem;margin:0"><i class="fa-solid fa-building-columns" style="color:var(--primary)" aria-hidden="true"></i> A. Government Hospitals</h2>
+            <span class="badge blue" id="govtCountBadge">0</span>
+          </div>
+          <div class="grid grid-2" id="govtHospitalsGrid"></div>
+        </section>
+
+        <section>
+          <div class="row-between">
+            <h2 style="font-size:1.3rem;margin:0"><i class="fa-solid fa-hospital-user" style="color:var(--cyan-dark)" aria-hidden="true"></i> B. Private &amp; Other Hospitals</h2>
+            <span class="badge" id="privateCountBadge">0</span>
+          </div>
+          <div class="grid grid-2" id="privateHospitalsGrid"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/api.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/language.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/hospitals.js"></script>
+</body>
+</html>

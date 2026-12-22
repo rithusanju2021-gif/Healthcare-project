@@ -89,11 +89,11 @@ def test_admin_crud_sources_faqs_health_info_and_languages(client, admin_headers
     assert client.put(f"/api/admin/health-info/{info_id}", headers=admin_headers, json={"title": "Summer Heatwave Safety"}).status_code == 200
     assert client.delete(f"/api/admin/health-info/{info_id}", headers=admin_headers).status_code == 200
 
-    # Languages CRUD
+    # Languages CRUD (mr & bn are now pre-seeded, so test adding Gujarati)
     lang = client.post(
         "/api/admin/languages",
         headers=admin_headers,
-        json={"code": "mr", "name": "Marathi", "enabled": True},
+        json={"code": "gu", "name": "Gujarati", "enabled": True},
     )
     assert lang.status_code == 201
     lang_id = lang.get_json()["language"]["id"]

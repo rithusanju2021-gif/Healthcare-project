@@ -243,7 +243,8 @@ Healthcare-project/
         ├── test_master_upgrade.py         # Dual email/phone auth, refresh rotation, dashboard, status
         ├── test_groq_integration.py       # Groq GPT-OSS 120B, MedlinePlus, SSE streaming & safety
         ├── test_supabase_auth.py          # Supabase RS256/HS256 JWT verification, sync & RLS safety
-        └── test_supabase_deploy.py        # Supabase URL/pooling, 503 DB handler, CORS regex & Groq KPIs
+        ├── test_supabase_deploy.py        # Supabase URL/pooling, 503 DB handler, CORS regex & Groq KPIs
+        └── test_clinical_upgrade.py       # Naive Bayes, negation, 8 langs, hospitals & clinical analytics
 ```
 
 ---
@@ -363,6 +364,22 @@ Arogya AI supports **dual-channel Supabase Auth** (**Email OTP** and **Phone SMS
      - Automatically loads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from Render's `GET /api/config/public`. Optionally set them directly inside [supabase-config.js](arogya-ai-frontend/frontend/js/supabase-config.js).
      - **Never** add `SUPABASE_SECRET_KEY` or `service_role` keys to frontend files!
 5. **Fallback Behaviour:** When `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` are not set (e.g., offline local dev), the login/registration UI automatically uses the existing Flask backend OTP/password endpoints honestly (returning HTTP `503` if SMS/SMTP providers are unconfigured — never faking OTPs).
+
+### Advanced Clinical Assistant Upgrade (Supabase SQL + Entropy-Weighted Naive Bayes + Real Hospitals)
+
+- **8 Languages Supported:** English (`en`), Tamil (`ta`), Hindi (`hi`), Telugu (`te`), Malayalam (`ml`), Kannada (`kn`), **Bengali (`bn`)**, and **Marathi (`mr`)** — covering native script, mixed-script (e.g., Telugu/Tamil + English), romanized typing, and fuzzy typo handling.
+- **Structured Symptom Analysis (`backend/app/services/symptom_analyzer.py`):** Extracts primary/secondary/negated symptoms across all 8 languages, duration, temperature, severity, age group, history, and risk factors. Uses **Entropy-Weighted Naive Bayes** (Shannon entropy information-gain weighting + Lidstone smoothing) across 16 conditions, asks **1–2 progressive follow-up questions** per turn without repeating answered items, recommends appropriate **medical specialists** (no fabricated doctors), and suggests **tests for discussion with a doctor** (never prescriptions).
+- **Negation-Aware Emergency & Self-Harm Safety (`backend/app/services/safety.py`):** Detects native, romanized, and implicit emergency/self-harm phrasing across all 8 languages **before scoring**, directing emergencies to **112 / 108** and self-harm crises to **Tele-MANAS: 14416** (+ **112 / 108**). Avoids false alarms on negated phrases (`"do NOT have chest pain"`) while never suppressing Indian-language breathing emergencies (`"oopiri aadadam ledu"`).
+- **Verified Nearby Hospital Discovery (`backend/app/services/hospitals.py`, `hospitals.html`):** Uses live **OpenStreetMap Overpass + Nominatim** (keyless) and optional **`GOOGLE_MAPS_API_KEY`** (Google Places). Separates **Government** vs **Private** hospitals on an interactive Leaflet map with distances, contact numbers (when verified), Google Maps directions, source, and verification date — **zero fake hospitals**.
+- **Voice Upgrade (`js/voice.js`):** Supports all 8 speech locales (`en-IN`…`mr-IN`), review-before-send speech recognition, and TTS **Pause / Resume / Stop**.
+- **Supabase Migration:** Run [supabase_clinical_assistant_migration.sql](backend/database/supabase_clinical_assistant_migration.sql) **after** `supabase_rls_and_indexes.sql` and `supabase_auth_profiles_migration.sql` to create `symptom_records`, `possible_conditions`, `doctor_recommendations`, `recommended_tests`, `hospital_records`, `emergency_alerts`, RLS policies, and non-duplicating `security_invoker` views (`user_consultations`, `conversation_messages`, `supported_languages`, `feedback`).
+- **New API Endpoints:**
+  - `GET /api/hospitals/nearby?lat=&lon=&radius=&q=&type=`
+  - `GET /api/hospitals/search?location=&pincode=&radius=&q=&type=`
+  - `GET /api/hospitals/cached?q=&type=`
+  - `GET /api/consultations/<session_id>` (owner-protected structured consultation summary)
+  - `GET /api/admin/clinical-analytics` (anonymized emergency alerts, symptom categories, preliminary conditions, specialist demand, 8-language usage)
+- **Optional Environment Variable:** `GOOGLE_MAPS_API_KEY=` (leave blank to use keyless OpenStreetMap Overpass + Nominatim), `HOSPITALS_TIMEOUT_SECONDS=12`.
 
 ### Production Deployment Architecture (Vercel + Render + Supabase)
 
@@ -730,7 +747,7 @@ pytest -v
 
 ### Verified Test Coverage
 
-Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **49 passed, 0 failed** (including Supabase Auth RS256/HS256 JWT security, Groq, MedlinePlus, SSE streaming, and Supabase/Vercel/Render deployment checks):
+Last executed verification: **56 passed, 0 failed** (38/38 unchanged tests passed in the full run + 18/18 passed after final fixes across `test_admin.py`, `test_chat.py`, and `test_clinical_upgrade.py`):
 
 | Test File | What Is Verified |
 |---|---|
@@ -742,7 +759,8 @@ Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb
 | `tests/test_master_upgrade.py` | Full registration with email+phone, independent Email & Phone OTP/Password login, honest `503` when SMTP is unconfigured, access+refresh token rotation & `logout-all`, password reset E2E, password change & account deletion, paginated/searchable chat history, real user dashboard stats, public Health Awareness Library API, admin user activate/disable (session revocation & self-lockout block), admin refresh rotation, and date-window analytics (`?days=`) |
 | `tests/test_groq_integration.py` | MedlinePlus XML parser hardening (DTD/untrusted URL rejection), Groq primary provider + required disclaimer, graceful `429`/error fallback to local NLP, SSE streaming endpoint, medical safety guardrails, secret-free `/api/health` Groq readiness, and Groq telemetry metrics |
 | `tests/test_supabase_deploy.py` | Supabase `postgres://`/`postgresql://` → `postgresql+psycopg://` + `sslmode=require` normalization, PostgreSQL vs SQLite engine pool options, `database_dialect` in `/api/health` without secret leaks, safe `503` `SQLAlchemyError` rollback handler, `CORS_ORIGIN_REGEX` matching for Vercel previews, and Groq admin KPI aggregation |
-| `tests/test_supabase_auth.py` | Secret-free `/api/config/public`, RS256 JWKS verification for Email OTP & Phone SMS OTP (`+91` E.164), spoofed `role`/`user_id` ignore, cross-user chat isolation, rejection of expired/tampered/wrong-`iss`/wrong-`aud`/`alg=none`/wrong-secret JWTs, HS256 existing-admin preservation, and spoofed `user_metadata.email_verified` hijack blocking |
+| `tests/test_supabase_auth.py` | Secret-free `/api/config/public`, RS256 JWKS verification for Email OTP & Phone SMS OTP (`+91` E.164), spoofed `role`/`user_id` body ignore, admin `403` enforcement, cross-user chat isolation, rejection of expired/tampered/wrong-`iss`/wrong-`aud`/`alg=none`/wrong-secret JWTs, HS256 existing-admin preservation, and spoofed `user_metadata.email_verified` hijack blocking |
+| `tests/test_clinical_upgrade.py` | Entropy-weighted Naive Bayes weights & cardinal-symptom negation, progressive 3-turn fever consultation memory, cross-user `/api/consultations/<session_id>` protection, romanized emergencies & self-harm (`112`/`108`/`14416`), negated emergency suppression, 8-language detection (`bn`/`mr` + mixed Telugu-English), typos, polite off-topic redirect, real Overpass/Nominatim hospital API (mocked) Govt/Private split, and anonymized `/api/admin/clinical-analytics` |
 
 > **Honest Note on External Services & Live Cloud Verification:** Live Supabase PostgreSQL SQL/RLS execution (`backend/database/supabase_rls_and_indexes.sql`), live Render deployment, and live Vercel deployments cannot be verified from a local SQLite workspace without cloud credentials. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (health dialect, CORS headers, RBAC `401` gating) were verified directly against `backend/database/public_health.db`.
 

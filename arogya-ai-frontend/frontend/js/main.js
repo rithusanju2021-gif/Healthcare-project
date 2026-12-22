@@ -77,9 +77,9 @@ const PHC = (() => {
   const NAV = [
     ["index.html", "nav.home", "Home"],
     ["chatbot.html", "nav.chatbot", "AI Chatbot"],
+    ["hospitals.html", "nav.hospitals", "Hospitals"],
     ["diseases.html", "nav.diseases", "Health Library"],
     ["prevention.html", "nav.prevention", "Prevention"],
-    ["about.html", "nav.about", "About"],
   ];
 
   const PROTECTED_PAGES = ["dashboard.html", "history.html", "profile.html", "admin.html"];

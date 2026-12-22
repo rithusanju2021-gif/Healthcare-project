@@ -30,10 +30,14 @@ from app.models import (
     ChatSession,
     Disease,
     DiseaseSearchLog,
+    DoctorRecommendation,
+    EmergencyAlert,
     FAQ,
     HealthInfo,
     Language,
+    PossibleCondition,
     Source,
+    SymptomRecord,
     UsageDailyStat,
     User,
     UserFeedback,
@@ -44,10 +48,11 @@ from app.routes.diseases import create_disease_record, find_disease, update_dise
 from app.services.audit import log_admin_action, refresh_daily_stat
 from app.services.language_detection import LANGUAGE_NAMES
 from app.services.nlp_engine import invalidate_nlp_index
+from app.services.symptom_analyzer import SYMPTOM_LEXICON
 
 admin_bp = Blueprint("admin", __name__)
 
-SUPPORTED_LANG_ORDER = ("en", "ta", "hi", "te", "ml", "kn")
+SUPPORTED_LANG_ORDER = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr")
 
 
 def _auth_limit() -> str:
@@ -604,6 +609,78 @@ def ai_performance():
             return json_error("Query parameter 'days' must be a valid integer.", 400)
     data = _compute_ai_performance(days=days_int)
     return jsonify({"success": True, **data})
+
+
+@admin_bp.get("/api/admin/clinical-analytics")
+@admin_required
+def clinical_analytics():
+    """Anonymized clinical monitoring metrics (NO user PII or raw conversation text)."""
+    import json as _json
+
+    em_total = EmergencyAlert.query.count()
+    self_harm_total = EmergencyAlert.query.filter_by(alert_type="self_harm").count()
+    em_cats = Counter(
+        r[0]
+        for r in db.session.query(EmergencyAlert.matched_category).all()
+        if r[0]
+    )
+    em_dates = [r[0] for r in db.session.query(EmergencyAlert.created_at).all() if r[0]]
+
+    sym_cat_counter: Counter = Counter()
+    sym_records = db.session.query(SymptomRecord.primary_symptoms_json, SymptomRecord.secondary_symptoms_json).all()
+    for prim_raw, sec_raw in sym_records:
+        try:
+            ids = list(_json.loads(prim_raw or "[]")) + list(_json.loads(sec_raw or "[]"))
+        except (ValueError, TypeError):
+            ids = []
+        for sid in ids:
+            meta = SYMPTOM_LEXICON.get(sid)
+            if meta:
+                sym_cat_counter[meta["category"]] += 1
+
+    cond_rows = (
+        db.session.query(PossibleCondition.condition_name, func.count(PossibleCondition.id))
+        .group_by(PossibleCondition.condition_name)
+        .order_by(func.count(PossibleCondition.id).desc())
+        .limit(10)
+        .all()
+    )
+    spec_rows = (
+        db.session.query(DoctorRecommendation.specialist, func.count(DoctorRecommendation.id))
+        .group_by(DoctorRecommendation.specialist)
+        .order_by(func.count(DoctorRecommendation.id).desc())
+        .limit(10)
+        .all()
+    )
+    lang_rows = (
+        db.session.query(ChatMessage.language, func.count(ChatMessage.id))
+        .filter_by(role="user")
+        .group_by(ChatMessage.language)
+        .all()
+    )
+    lang_map = {code: 0 for code in SUPPORTED_LANG_ORDER}
+    for code, cnt in lang_rows:
+        lang_map[code] = cnt
+
+    return jsonify(
+        {
+            "success": True,
+            "emergency_alerts": {
+                "total": em_total,
+                "medical_emergency": em_total - self_harm_total,
+                "self_harm": self_harm_total,
+                "by_category": [{"category": k, "count": v} for k, v in em_cats.most_common(10)],
+                "daily": _bucket_counts(em_dates, 14, "day"),
+            },
+            "top_symptom_categories": [{"category": k, "count": v} for k, v in sym_cat_counter.most_common(10)],
+            "top_preliminary_conditions": [{"name": n, "count": int(c)} for n, c in cond_rows],
+            "top_recommended_specialists": [{"specialist": s, "count": int(c)} for s, c in spec_rows],
+            "language_usage": [
+                {"code": code, "name": LANGUAGE_NAMES.get(code, code), "count": lang_map.get(code, 0)}
+                for code in SUPPORTED_LANG_ORDER
+            ],
+        }
+    )
 
 
 @admin_bp.get("/api/admin/feedback")

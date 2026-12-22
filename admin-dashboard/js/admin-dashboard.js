@@ -203,7 +203,11 @@
   async function loadAnalytics() {
     try {
       const days = $("#analyticsDaysFilter").value || "14";
-      const [an, chat] = await Promise.all([AdminApi.analytics(days), AdminApi.chatStats()]);
+      const [an, chat, clin] = await Promise.all([
+        AdminApi.analytics(days),
+        AdminApi.chatStats(),
+        AdminApi.clinicalAnalytics().catch(() => null),
+      ]);
       $("#analyticsKpis").innerHTML = [
         kpiCard("Daily Questions", chat.usage_summary.daily, "Last 24 hours"),
         kpiCard("Weekly Questions", chat.usage_summary.weekly, "Last 7 days"),
@@ -248,6 +252,33 @@
         ? `<div class="table-scroll"><table class="data"><thead><tr><th>Normalized Question</th><th>Count</th></tr></thead><tbody>
           ${qs.map(q => `<tr><td>${esc(q.question)}</td><td><strong>${esc(q.count)}</strong></td></tr>`).join("")}</tbody></table></div>`
         : '<p class="empty-note">No health questions asked yet.</p>';
+
+      if (clin && $("#clinicalAlertsWrap")) {
+        const ea = clin.emergency_alerts || { total: 0, medical_emergency: 0, self_harm: 0, by_category: [] };
+        $("#clinicalAlertsWrap").innerHTML = `<div class="summary-list">
+          <div class="summary-row"><span>Total emergency alerts</span><strong>${esc(ea.total)}</strong></div>
+          <div class="summary-row"><span>Medical emergencies</span><strong>${esc(ea.medical_emergency)}</strong></div>
+          <div class="summary-row"><span>Self-harm alerts (Tele-MANAS 14416)</span><strong>${esc(ea.self_harm)}</strong></div>
+        </div>` + (ea.by_category.length ? `<div style="margin-top:.65rem">${ea.by_category.map(c => `<span class="tag red" style="margin-right:.35rem">${esc(c.category)}: ${esc(c.count)}</span>`).join("")}</div>` : "");
+
+        const syms = clin.top_symptom_categories || [];
+        $("#clinicalSymptomsWrap").innerHTML = syms.length
+          ? `<div class="table-scroll"><table class="data"><thead><tr><th>Category</th><th>Count</th></tr></thead><tbody>
+            ${syms.map(s => `<tr><td>${esc(s.category)}</td><td><strong>${esc(s.count)}</strong></td></tr>`).join("")}</tbody></table></div>`
+          : '<p class="empty-note">No symptom consultations logged yet.</p>';
+
+        const conds = clin.top_preliminary_conditions || [];
+        $("#clinicalConditionsWrap").innerHTML = conds.length
+          ? `<div class="table-scroll"><table class="data"><thead><tr><th>Condition</th><th>Count</th></tr></thead><tbody>
+            ${conds.map(c => `<tr><td>${esc(c.name)}</td><td><strong>${esc(c.count)}</strong></td></tr>`).join("")}</tbody></table></div>`
+          : '<p class="empty-note">No preliminary condition rankings logged yet.</p>';
+
+        const specs = clin.top_recommended_specialists || [];
+        $("#clinicalSpecialistsWrap").innerHTML = specs.length
+          ? `<div class="table-scroll"><table class="data"><thead><tr><th>Specialist</th><th>Count</th></tr></thead><tbody>
+            ${specs.map(s => `<tr><td>${esc(s.specialist)}</td><td><strong>${esc(s.count)}</strong></td></tr>`).join("")}</tbody></table></div>`
+          : '<p class="empty-note">No specialist recommendations logged yet.</p>';
+      }
     } catch (err) { handleAuthErr(err); }
   }
 

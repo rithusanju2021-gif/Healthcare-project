@@ -22,7 +22,7 @@ from app.models import User, utcnow
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_LANGS = ("en", "ta", "hi", "te", "ml", "kn")
+SUPPORTED_LANGS = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr")
 _ALLOWED_ASYMMETRIC_ALGS = frozenset({"ES256", "RS256"})
 _jwks_clients: dict[str, tuple[PyJWKClient, float]] = {}
 

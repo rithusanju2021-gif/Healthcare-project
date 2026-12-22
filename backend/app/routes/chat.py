@@ -120,3 +120,37 @@ def chat_stream():
             "Connection": "keep-alive",
         },
     )
+
+
+@chat_bp.get("/api/consultations/<session_id>")
+def get_consultation_summary(session_id: str):
+    """Return structured clinical consultation summary (owner-only when authenticated)."""
+    from app.models import (
+        ChatSession,
+        DoctorRecommendation,
+        PossibleCondition,
+        RecommendedTest,
+        SymptomRecord,
+    )
+
+    chat_session = ChatSession.query.filter_by(session_id=session_id).first()
+    if chat_session is None:
+        return json_error("Consultation not found.", 404)
+    user = get_current_user()
+    if chat_session.user_id is not None and (user is None or chat_session.user_id != user.id):
+        return json_error("You do not have permission to view this consultation.", 403)
+
+    sym = SymptomRecord.query.filter_by(session_pk=chat_session.id).first()
+    conds = PossibleCondition.query.filter_by(session_pk=chat_session.id).order_by(PossibleCondition.score.desc()).all()
+    docs = DoctorRecommendation.query.filter_by(session_pk=chat_session.id).all()
+    tests = RecommendedTest.query.filter_by(session_pk=chat_session.id).all()
+    return jsonify(
+        {
+            "success": True,
+            "session_id": chat_session.session_id,
+            "symptom_analysis": sym.to_dict() if sym else None,
+            "possible_conditions": [c.to_dict() for c in conds],
+            "doctor_recommendations": [d.to_dict() for d in docs],
+            "recommended_tests": [t.to_dict() for t in tests],
+        }
+    )

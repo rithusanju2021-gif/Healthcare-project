@@ -199,8 +199,12 @@ class BaseConfig:
     SEED_ADMIN_EMAIL = os.getenv("SEED_ADMIN_EMAIL", "admin@arogya.local").strip().lower()
     SEED_ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD", "").strip()
 
-    # Supported languages
-    SUPPORTED_LANGUAGES = ("en", "ta", "hi", "te", "ml", "kn")
+    # Optional Maps / Places API for real hospital discovery (OpenStreetMap Overpass works keyless!)
+    GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+    HOSPITALS_TIMEOUT_SECONDS = int(os.getenv("HOSPITALS_TIMEOUT_SECONDS", "12"))
+
+    # Supported languages (8 languages)
+    SUPPORTED_LANGUAGES = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr")
 
 
 class DevelopmentConfig(BaseConfig):

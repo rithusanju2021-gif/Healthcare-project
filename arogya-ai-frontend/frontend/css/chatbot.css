@@ -90,3 +90,14 @@ body.chat-page { height: 100dvh; display: flex; flex-direction: column; overflow
   .chat-scroll { padding: 1.75rem 1.5rem; }
 }
 .clear-text { display: none; } @media (min-width: 700px) { .clear-text { display: inline; } }
+
+/* Structured Clinical Consultation Cards */
+.clinical-stack { margin-top: .75rem; display: grid; gap: .6rem; }
+.clinical-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: var(--r-md); padding: .72rem .88rem; font-size: .86rem; }
+.clinical-card h4 { margin: 0 0 .42rem; font-size: .79rem; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-dark); display: flex; align-items: center; gap: .4rem; }
+.clinical-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.clinical-item { padding: .42rem 0; border-bottom: 1px solid var(--border); }
+.clinical-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.followup-btn { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--cyan-border); background: var(--cyan-soft); color: var(--cyan-dark); border-radius: 999px; padding: .35rem .78rem; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; text-align: left; }
+.followup-btn:hover { background: var(--cyan); color: #fff; border-color: var(--cyan); }
+.speak-controls { display: inline-flex; gap: .25rem; align-items: center; }

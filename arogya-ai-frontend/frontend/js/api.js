@@ -38,6 +38,8 @@ const Api = (() => {
       s.removeItem(REMEMBER_KEY);
       s.removeItem("phc_auth_provider");
     });
+    // Privacy fix: clear cached chat transcripts on logout for shared devices
+    localStorage.removeItem("phc_chats");
   }
   function setSession(token, user, remember, refreshToken = null) {
     const existingRefresh = refreshToken || getRefreshToken();
@@ -237,10 +239,13 @@ const Api = (() => {
     },
     feedback:        payload => request("/api/feedback", { method: "POST", body: payload }),
 
-    /* Health awareness library */
+    /* Health awareness library & verified hospital discovery */
     diseases:        params => request("/api/diseases" + q(params), { auth: false }),
     disease:         (id, params) => request("/api/disease/" + encodeURIComponent(id) + q(params), { auth: false }),
     healthInfo:      params => request("/api/health-info" + q(params), { auth: false }),
+    nearbyHospitals: params => request("/api/hospitals/nearby" + q(params), { auth: false, timeout: 20000 }),
+    searchHospitals: params => request("/api/hospitals/search" + q(params), { auth: false, timeout: 22000 }),
+    consultation:    id => request("/api/consultations/" + encodeURIComponent(id)),
 
     /* User authentication & account management */
     register:        payload => request("/api/register", { method: "POST", body: payload, auth: false }),

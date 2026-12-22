@@ -21,6 +21,7 @@
   "rewrites": [
     { "source": "/dashboard", "destination": "/dashboard.html" },
     { "source": "/chatbot", "destination": "/chatbot.html" },
+    { "source": "/hospitals", "destination": "/hospitals.html" },
     { "source": "/diseases", "destination": "/diseases.html" },
     { "source": "/prevention", "destination": "/prevention.html" },
     { "source": "/history", "destination": "/history.html" },

@@ -30,6 +30,8 @@ LANGUAGES_SEED = [
     {"code": "te", "name": "Telugu", "native_name": "తెలుగు", "speech_code": "te-IN", "enabled": True},
     {"code": "ml", "name": "Malayalam", "native_name": "മലയാളം", "speech_code": "ml-IN", "enabled": True},
     {"code": "kn", "name": "Kannada", "native_name": "ಕನ್ನಡ", "speech_code": "kn-IN", "enabled": True},
+    {"code": "bn", "name": "Bengali", "native_name": "বাংলা", "speech_code": "bn-IN", "enabled": True},
+    {"code": "mr", "name": "Marathi", "native_name": "मराठी", "speech_code": "mr-IN", "enabled": True},
 ]
 
 SOURCES_SEED = [

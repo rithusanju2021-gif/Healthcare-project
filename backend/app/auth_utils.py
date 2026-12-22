@@ -24,7 +24,7 @@ from app.services.supabase_auth import (
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{3,100}$")
-SUPPORTED_LANGS = ("en", "ta", "hi", "te", "ml", "kn")
+SUPPORTED_LANGS = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr")
 
 
 def json_error(message: str, status: int = 400, **extra):

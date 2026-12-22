@@ -109,6 +109,7 @@ const AdminApi = (() => {
     analytics: days => request("/api/admin/analytics" + (days ? `?days=${encodeURIComponent(days)}` : "")),
     diseaseStats: () => request("/api/admin/disease-statistics"),
     chatStats: () => request("/api/admin/chat-statistics"),
+    clinicalAnalytics: () => request("/api/admin/clinical-analytics"),
     aiPerformance: days => request("/api/admin/ai-performance" + (days ? `?days=${encodeURIComponent(days)}` : "")),
     feedback: () => request("/api/admin/feedback"),
 

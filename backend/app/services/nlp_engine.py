@@ -29,26 +29,34 @@ ENGLISH_STOPWORDS = {
 
 INTENT_KEYWORDS: dict[str, tuple[str, ...]] = {
     "symptoms": (
-        "symptom", "symptoms", "sign", "signs", "feel", "feeling", "indication",
-        "அறிகுறி", "அறிகுறிகள்", "लक्षण", "లక్షణం", "లక్షణాలు", "ലക്ഷണം", "ലക്ഷണങ്ങൾ", "ಲಕ್ಷಣ", "ಲಕ್ಷಣಗಳು",
+        "symptom", "symptoms", "indication", "ariguri", "arigurigal", "lakshan", "lakshanalu",
+        "lakshanagalu", "lakshanangal", "lakshane", "lokkhon",
+        "அறிகுறி", "அறிகுறிகள்", "लक्षण", "లక్షణం", "లక్షణాలు", "ലക്ഷണം", "ലക്ഷണങ്ങൾ",
+        "ಲಕ್ಷಣ", "ಲಕ್ಷಣಗಳು", "লক্ষণ", "लक्षणे",
     ),
     "prevention": (
-        "prevent", "prevention", "avoid", "protect", "precaution", "precautions", "stop", "vaccine", "vaccination", "safe", "hygiene",
-        "தடுப்பு", "தடுக்க", "பாதுகாப்பு", "रोकथाम", "बचाव", "रोकें", "టీకా", "నివారణ", "പ്രതിരോധം", "തടയാം", "ನಿವಾರಣೆ", "ತಡೆಗಟ್ಟುವ",
+        "prevent", "prevention", "avoid", "protect", "precaution", "precautions", "vaccine", "vaccination",
+        "hygiene", "thaduppu", "nivarana", "nivarane", "bachav", "prathirodham", "protirodh", "upay",
+        "தடுப்பு", "தடுக்க", "பாதுகாப்பு", "रोकथाम", "बचाव", "रोकें", "టీకా", "నివారణ", "പ്രതിരോധം",
+        "തടയാം", "ನಿವಾರಣೆ", "ತಡೆಗಟ್ಟುವ", "প্রতিরোধ", "प्रतिबंध",
     ),
     "causes": (
-        "cause", "causes", "spread", "spreads", "transmit", "transmitted", "transmission", "reason", "how do you get", "mosquito",
-        "காரணம்", "பரவு", "कारण", "फैलता", "फैलती", "కారణం", "వ్యాప్తి", "കാരണം", "പകരുന്നത്", "ಕಾರಣ", "ಹರಡುತ್ತದೆ",
+        "cause", "causes", "spread", "spreads", "transmit", "transmitted", "transmission", "reason",
+        "how do you get", "mosquito",
+        "காரணம்", "பரவு", "कारण", "फैलता", "फैलती", "కారణం", "వ్యాప్తి", "കാരണം", "പകരുന്നത്",
+        "ಕಾರಣ", "ಹರಡುತ್ತದೆ", "কারণ", "कारण",
     ),
     "warning_signs": (
-        "warning", "severe", "danger", "dangerous", "emergency", "seek help", "when to see", "hospital", "doctor", "serious", "complication",
-        "எச்சரிக்கை", "அபாயம்", "மருத்துவமனை", "चेतावनी", "गंभीर", "अस्पताल", "హెచ్చరిక", "ప్రమాద", "ആശുപത്രി", "മുന്നറിയിപ്പ്", "ಎಚ್ಚರಿಕೆ", "ಆಸ್ಪತ್ರೆ",
+        "warning", "warning signs", "danger", "dangerous", "emergency", "seek help", "when to see",
+        "hospital", "doctor", "serious", "complication",
+        "எச்சரிக்கை", "அபாயம்", "மருத்துவமனை", "चेतावनी", "गंभीर", "अस्पताल", "హెచ్చరిక",
+        "ప్రమాద", "ആശുപത്രി", "മുന്നറിയിപ്പ്", "ಎಚ್ಚರಿಕೆ", "ಆಸ್ಪತ್ರೆ", "সতর্কতা", "इशारा",
     ),
 }
 
 GREETING_RE = re.compile(
-    r"^\s*(hi|hello|hey|good morning|good afternoon|good evening|namaste|vanakkam|namaskaram|namaskara|help|"
-    r"வணக்கம்|नमस्ते|నమస్కారం|നമസ്കാരം|ನമസ്കാരം)[\s!.,?]*$",
+    r"^\s*(hi|hello|hey|good morning|good afternoon|good evening|namaste|vanakkam|namaskaram|namaskara|nomoshkar|namaskar|help|"
+    r"வணக்கம்|नमस्ते|నమస్కారం|നമസ്കാരം|ನമസ്കാരം|নমস্কার|नमस्कार)[\s!.,?]*$",
     re.IGNORECASE,
 )
 
@@ -170,6 +178,48 @@ SECTION_LABELS["kn"]["unknown"] = (
     "ಬಗ್ಗೆ ಮಾಹಿತಿ ಲಭ್ಯವಿದೆ. ದಯವಿಟ್ಟು ಪ್ರಶ್ನೆಯನ್ನು ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಕೇಳಿ ಅಥವಾ ಅರ್ಹ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ."
 )
 
+SECTION_LABELS["bn"] = {
+    "about": "{name} সম্পর্কে",
+    "causes": "কারণ ও কীভাবে ছড়ায়",
+    "symptoms": "{name} — সাধারণ লক্ষণ",
+    "prevention": "{name} — প্রতিরোধের উপায়",
+    "warning": "সতর্কতামূলক লক্ষণ — কখন চিকিৎসা নেবেন",
+    "greeting": (
+        "নমস্কার! আমি আরোগ্য AI, আপনার জনস্বাস্থ্য সচেতনতা সহায়ক। "
+        "আপনি আমাকে রোগের লক্ষণ, প্রতিরোধ, পুষ্টি, টিকাদান এবং কাছাকাছি হাসপাতাল সম্পর্কে জিজ্ঞাসা করতে পারেন।"
+    ),
+    "unknown": (
+        "এই নির্দিষ্ট প্রশ্নের জন্য আমার স্বাস্থ্য ডেটাবেসে যাচাইকৃত তথ্য পাওয়া যায়নি। "
+        "অনুগ্রহ করে আপনার লক্ষণগুলো বিস্তারিত লিখুন অথবা একজন যোগ্য চিকিৎসকের সাথে পরামর্শ করুন।"
+    ),
+}
+SECTION_LABELS["mr"] = {
+    "about": "{name} बद्दल माहिती",
+    "causes": "कारणे आणि प्रसार",
+    "symptoms": "{name} — सामान्य लक्षणे",
+    "prevention": "{name} — प्रतिबंधाचे उपाय",
+    "warning": "इशारा लक्षणे — डॉक्टरांकडे कधी जावे",
+    "greeting": (
+        "नमस्कार! मी आरोग्य AI, तुमचा सार्वजनिक आरोग्य जागरूकता सहाय्यक आहे. "
+        "तुम्ही मला आजारांची लक्षणे, प्रतिबंध, पोषण, लसीकरण आणि जवळची रुग्णालये याबद्दल विचारू शकता."
+    ),
+    "unknown": (
+        "या विशिष्ट प्रश्नासाठी माझ्या आरोग्य डेटाबेसमध्ये प्रमाणित माहिती सापडली नाही. "
+        "कृपया तुमची लक्षणे अधिक स्पष्ट लिहा किंवा पात्र डॉक्टरांचा सल्ला घ्या."
+    ),
+}
+
+OFF_TOPIC_REDIRECTS: dict[str, str] = {
+    "en": "I'm focused on public health awareness, symptoms, prevention, nutrition, vaccination, and finding verified hospitals. Feel free to ask me any health-related question!",
+    "ta": "நான் பொது சுகாதார விழிப்புணர்வு, அறிகுறிகள், தடுப்பு முறைகள், ஊட்டச்சத்து மற்றும் மருத்துவமனை தகவல்களுக்காக மட்டுமே உருவாக்கப்பட்டுள்ளேன். உங்கள் உடல்நலம் தொடர்பான கேள்விகளைக் கேளுங்கள்!",
+    "hi": "मैं केवल सार्वजनिक स्वास्थ्य जागरूकता, लक्षण, रोकथाम, पोषण, टीकाकरण और अस्पताल जानकारी में मदद करता हूँ। कृपया स्वास्थ्य से जुड़ा कोई भी प्रश्न पूछें!",
+    "te": "నేను ప్రజారోగ్య అవగాహన, లక్షణాలు, నివారణ, పోషకాహారం మరియు ఆసుపత్రుల సమాచారం కోసం మాత్రమే సహాయం చేస్తాను. దయచేసి ఆరోగ్యానికి సంబంధించిన ప్రశ్న అడగండి!",
+    "ml": "ഞാൻ പൊതുജനാരോഗ്യ ബോധവൽക്കരണം, ലക്ഷണങ്ങൾ, പ്രതിരോധം, പോഷകാഹാരം, ആശുപത്രി വിവരങ്ങൾ എന്നിവയ്ക്കാണ് സഹായിക്കുന്നത്. ആരോഗ്യസംബന്ധമായ ഏത് ചോദ്യവും ചോദിക്കാം!",
+    "kn": "ನಾನು ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ ಜಾಗೃತಿ, ಲಕ್ಷಣಗಳು, ತಡೆಗಟ್ಟುವಿಕೆ, ಪೋಷಣೆ ಮತ್ತು ಆಸ್ಪತ್ರೆ ಮಾಹಿತಿಗಾಗಿ ಮಾತ್ರ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ಆರೋಗ್ಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಯಾವುದೇ ಪ್ರಶ್ನೆ ಕೇಳಿ!",
+    "bn": "আমি জনস্বাস্থ্য সচেতনতা, লক্ষণ, প্রতিরোধ, পুষ্টি ও হাসপাতাল সম্পর্কিত তথ্যে সহায়তা করি। অনুগ্রহ করে স্বাস্থ্যবিষয়ক যেকোনো প্রশ্ন করুন!",
+    "mr": "मी केवळ सार्वजनिक आरोग्य जागरूकता, लक्षणे, प्रतिबंध, पोषण आणि रुग्णालय माहितीसाठी मदत करतो. कृपया आरोग्याशी संबंधित कोणताही प्रश्न विचारा!",
+}
+
 # Extra aliases so queries like "tb", "flu", "high bp", "sugar disease" match reliably
 DISEASE_ALIASES: dict[str, tuple[str, ...]] = {
     "dengue": ("dengue", "breakbone", "aedes"),
@@ -200,11 +250,20 @@ def tokenize(text: str) -> list[str]:
 
 
 def detect_intents(text: str) -> list[str]:
-    """Identify which facet(s) of disease information the user is asking about."""
+    """Identify which facet(s) of disease information the user is asking about (word-boundary safe)."""
     lowered = (text or "").lower()
     matched: list[str] = []
     for intent, words in INTENT_KEYWORDS.items():
-        if any(word in lowered for word in words):
+        hit = False
+        for word in words:
+            if re.fullmatch(r"[a-z0-9\s\-]+", word):
+                if re.search(r"\b" + re.escape(word) + r"\b", lowered):
+                    hit = True
+                    break
+            elif word in lowered:
+                hit = True
+                break
+        if hit:
             matched.append(intent)
     return matched
 
@@ -653,7 +712,7 @@ class PublicHealthNLPEngine:
             "confidence": round(top_score, 3),
             "intent": "unknown",
             "matched_type": "none",
-            "sources": ctx_sources,
+            "sources": [],
             "context_text": context_text,
             "reply_language": lang,
             "translated": True,

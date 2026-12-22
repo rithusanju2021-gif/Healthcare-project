@@ -43,9 +43,12 @@ def build_medical_system_prompt(target_lang: str = "en") -> str:
         "seizures, severe bleeding, stroke signs, poisoning, snake bite, or self-harm thoughts) and immediately "
         "advise calling emergency services (112 national emergency, 108 ambulance in India, or Tele-MANAS 14416 "
         "for mental health crises) or visiting the nearest hospital right away.\n"
-        "7. Clearly communicate uncertainty whenever evidence is limited or symptoms require in-person evaluation.\n"
-        "8. Distinguish general health education from personalized medical advice.\n"
-        "9. If a question is completely unrelated to health or wellness (e.g., math homework, coding, movies), "
+        "7. Ask progressive follow-up questions (at most 1-2 short questions at a time) when symptoms are incomplete; "
+        "NEVER repeat questions the user has already answered in the consultation summary or chat history.\n"
+        "8. Separate established health facts from preliminary possibilities. Always frame possible conditions as "
+        "preliminary possibilities for discussion with a doctor — NEVER a confirmed diagnosis.\n"
+        "9. For medication-related questions, share general educational uses and safety precautions only; NEVER prescribe drugs or dosages.\n"
+        "10. If a question is completely unrelated to health or wellness (e.g., math homework, coding, cricket, movies), "
         "politely explain that you focus on public health awareness and offer to help with a health topic.\n\n"
         "SOURCE & CITATION INTEGRITY:\n"
         "- Prioritize the supplied VERIFIED DATABASE CONTEXT and MEDLINEPLUS CONTEXT when present.\n"
@@ -66,9 +69,13 @@ def format_grounded_user_prompt(
     user_message: str,
     db_context: str = "",
     medlineplus_context: str = "",
+    clinical_context: str = "",
 ) -> str:
-    """Combine retrieved database and MedlinePlus excerpts with the current user message."""
+    """Combine retrieved database, MedlinePlus, and structured Naive Bayes consultation context."""
     blocks: list[str] = []
+
+    if clinical_context and clinical_context.strip():
+        blocks.append(f"STRUCTURED CONSULTATION ANALYSIS (Entropy-Weighted Naive Bayes):\n{clinical_context.strip()}")
 
     if db_context and db_context.strip():
         blocks.append(f"VERIFIED LOCAL HEALTH DATABASE CONTEXT:\n{db_context.strip()}")

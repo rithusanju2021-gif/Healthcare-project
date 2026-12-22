@@ -17,6 +17,7 @@ from app.routes.diseases import diseases_bp
 from app.routes.feedback import feedback_bp
 from app.routes.health import health_bp
 from app.routes.history import history_bp
+from app.routes.hospitals import hospitals_bp
 from app.routes.voice import voice_bp
 from config import get_config
 
@@ -142,6 +143,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.register_blueprint(chat_bp)
     app.register_blueprint(diseases_bp)
     app.register_blueprint(history_bp)
+    app.register_blueprint(hospitals_bp)
     app.register_blueprint(voice_bp)
     app.register_blueprint(feedback_bp)
     app.register_blueprint(admin_bp)

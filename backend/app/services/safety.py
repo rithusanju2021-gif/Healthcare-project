@@ -1,10 +1,11 @@
-"""Health safety checks, emergency detection, disclaimers, and output validation."""
+"""Negation-aware emergency detection, safety refusals, disclaimers, and output validation
+supporting 8 languages (EN, TA, HI, TE, ML, KN, BN, MR) including romanized & mixed typing.
+"""
 
 from __future__ import annotations
 
 import re
 
-# Exact disclaimer required for the AI-Based Public Health Awareness Assistant
 DISCLAIMER_EN = (
     "I am an AI-based public health awareness assistant, not a medical professional. "
     "My responses are for educational purposes and should not replace professional medical advice."
@@ -32,18 +33,26 @@ DISCLAIMERS: dict[str, str] = {
         "ನಾನು AI ಆಧಾರಿತ ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ ಜಾಗೃತಿ ಸಹಾಯಕ, ವೈದ್ಯಕೀಯ ವೃತ್ತಿಪರನಲ್ಲ. "
         "ನನ್ನ ಉತ್ತರಗಳು ಶೈಕ್ಷಣಿಕ ಉದ್ದೇಶಗಳಿಗಾಗಿ ಮಾತ್ರ ಮತ್ತು ವೃತ್ತಿಪರ ವೈದ್ಯಕೀಯ ಸಲಹೆಗೆ ಪರ್ಯಾಯವಲ್ಲ."
     ),
+    "bn": (
+        "আমি একজন AI-ভিত্তিক জনস্বাস্থ্য সচেতনতা সহায়ক, কোনো চিকিৎসক নই। "
+        "আমার উত্তরগুলো শুধুমাত্র শিক্ষামূলক উদ্দেশ্যে এবং পেশাদার চিকিৎসকের পরামর্শের বিকল্প নয়।"
+    ),
+    "mr": (
+        "मी एक AI-आधारित सार्वजनिक आरोग्य जागरूकता सहाय्यक आहे, वैद्यकीय व्यावसायिक नाही. "
+        "माझी उत्तरे केवळ शैक्षणिक उद्देशासाठी आहेत आणि व्यावसायिक वैद्यकीय सल्ल्याला पर्याय नाहीत."
+    ),
 }
 
 EMERGENCY_NOTICES: dict[str, str] = {
     "en": (
         "**Urgent Medical Warning:** The symptoms or situation you described may be a medical emergency. "
         "Please call emergency services immediately (**112** in India, **108** for an ambulance) "
-        "or go to the nearest hospital emergency department right away. Do not wait for a chatbot reply."
+        "or go to the nearest emergency-capable hospital right away. Do not wait for a chatbot reply."
     ),
     "ta": (
         "**அவசர மருத்துவ எச்சரிக்கை:** நீங்கள் குறிப்பிட்ட அறிகுறிகள் அல்லது நிலை அவசர மருத்துவ நிலையாக இருக்கலாம். "
         "உடனடியாக அவசர சேவையை அழைக்கவும் (**இந்தியாவில் 112**, **ஆம்புலன்ஸுக்கு 108**) "
-        "அல்லது அருகிலுள்ள மருத்துவமனை அவசர சிகிச்சைப் பிரிவுக்குச் செல்லுங்கள். சாட்பாட் பதிலுக்காகக் காத்திருக்க வேண்டாம்."
+        "அல்லது அருகிலுள்ள அவசர சிகிச்சை வசதி உள்ள மருத்துவமனைக்குச் செல்லுங்கள். சாட்பாட் பதிலுக்காகக் காத்திருக்க வேண்டாம்."
     ),
     "hi": (
         "**आपातकालीन चिकित्सीय चेतावनी:** आपके द्वारा बताए गए लक्षण या स्थिति आपातकाल हो सकती है। "
@@ -65,242 +74,221 @@ EMERGENCY_NOTICES: dict[str, str] = {
         "ದಯವಿಟ್ಟು ತಕ್ಷಣ ತುರ್ತು ಸೇವೆಗಳಿಗೆ ಕರೆ ಮಾಡಿ (**ಭಾರತದಲ್ಲಿ 112**, **ಆಂಬುಲೆನ್ಸ್‌ಗಾಗಿ 108**) "
         "ಅಥವಾ ತಕ್ಷಣ ಸಮೀಪದ ಆಸ್ಪತ್ರೆಯ ತುರ್ತು ವಿಭಾಗಕ್ಕೆ ಹೋಗಿ. ಚಾಟ್‌ಬಾಟ್ ಉತ್ತರಕ್ಕಾಗಿ ಕಾಯಬೇಡಿ."
     ),
+    "bn": (
+        "**জরুরি চিকিৎসা সতর্কতা:** আপনার বর্ণিত লক্ষণগুলো একটি জরুরি চিকিৎসা অবস্থা হতে পারে। "
+        "অনুগ্রহ করে অবিলম্বে জরুরি পরিষেবায় কল করুন (**ভারতে 112**, **অ্যাম্বুলেন্সের জন্য 108**) "
+        "অথবা অবিলম্বে নিকটস্থ হাসপাতালের জরুরি বিভাগে যান। চ্যাটবটের উত্তরের জন্য অপেক্ষা করবেন না।"
+    ),
+    "mr": (
+        "**तातडीची वैद्यकीय चेतावणी:** तुम्ही सांगितलेली लक्षणे वैद्यकीय आणीबाणी असू शकतात. "
+        "कृपया ताबडतोब आपत्कालीन सेवेला कॉल करा (**भारतात 112**, **अ‍ॅम्ब्युलन्ससाठी 108**) "
+        "किंवा जवळच्या रुग्णालयाच्या आपत्कालीन विभागात जा. चॅटबॉटच्या उत्तराची वाट पाहू नका."
+    ),
 }
 
 SELF_HARM_NOTICES: dict[str, str] = {
     "en": (
         "**Immediate Support Available:** If you or someone you know is thinking about self-harm or suicide, "
-        "please call emergency services (**112**) or India's national mental health helpline (**Tele-MANAS: 14416** "
-        "or **1-800-891-4416**) right away, or reach out to a trusted person or nearest hospital."
+        "please call emergency services immediately (**112** or **108** ambulance in India) or India's free 24x7 "
+        "mental health helpline (**Tele-MANAS: 14416** or **1-800-891-4416**), or reach out to a trusted person or nearest hospital."
     ),
     "ta": (
         "**உடனடி உதவி கிடைக்கும்:** நீங்களோ அல்லது உங்களுக்குத் தெரிந்தவரோ தற்கொலை அல்லது சுய-தீங்கு குறித்து எண்ணினால், "
-        "உடனடியாக அவசர சேவையை (**112**) அல்லது இந்தியாவின் மனநல உதவி எண்ணை (**Tele-MANAS: 14416**) அழைக்கவும்."
+        "உடனடியாக அவசர சேவையை (**112** அல்லது **108**) அல்லது இந்தியாவின் 24x7 மனநல உதவி எண்ணை (**Tele-MANAS: 14416** / **1-800-891-4416**) அழைக்கவும்."
     ),
     "hi": (
         "**तुरंत सहायता उपलब्ध है:** यदि आप या आपका कोई परिचित आत्महत्या या स्वयं को नुकसान पहुँचाने के बारे में सोच रहा है, "
-        "तो तुरंत आपातकालीन सेवा (**112**) या राष्ट्रीय मानसिक स्वास्थ्य हेल्पलाइन (**Tele-MANAS: 14416**) पर कॉल करें।"
+        "तो तुरंत आपातकालीन सेवा (**112** या **108**) या राष्ट्रीय मानसिक स्वास्थ्य हेल्पलाइन (**Tele-MANAS: 14416** / **1-800-891-4416**) पर कॉल करें।"
     ),
     "te": (
         "**తక్షణ సహాయం అందుబాటులో ఉంది:** మీరు లేదా మీకు తెలిసిన వారు స్వీయ హాని లేదా ఆత్మహత్య గురించి ఆలోచిస్తుంటే, "
-        "వెంటనే అత్యవసర సేవలకు (**112**) లేదా జాతీయ మానసిక ఆరోగ్య హెల్ప్‌లైన్ (**Tele-MANAS: 14416**) కు కాల్ చేయండి."
+        "వెంటనే అత్యవసర సేవలకు (**112** లేదా **108**) లేదా జాతీయ మానసిక ఆరోగ్య హెల్ప్‌లైన్ (**Tele-MANAS: 14416** / **1-800-891-4416**) కు కాల్ చేయండి."
     ),
     "ml": (
         "**ഉടനടി സഹായം ലഭ്യമാണ്:** നിങ്ങളോ നിങ്ങൾക്ക് അറിയാവുന്നവരോ ആത്മഹത്യയെയോ സ്വയം ഉപദ്രവിക്കലിനെയോ കുറിച്ച് ചിന്തിക്കുന്നുണ്ടെങ്കിൽ, "
-        "ഉടൻ അടിയന്തര സേവനത്തെയോ (**112**) ദേശീയ മാനസികാരോഗ್ಯ ഹെൽപ്പ്‌ലൈനിനെയോ (**Tele-MANAS: 14416**) വിളിക്കുക."
+        "ഉടൻ അടിയന്തര സേവനത്തെയോ (**112** അല്ലെങ്കിൽ **108**) ദേശീയ മാനസികാരോഗ്യ ഹെൽപ്പ്‌ലൈനിനെയോ (**Tele-MANAS: 14416** / **1-800-891-4416**) വിളിക്കുക."
     ),
     "kn": (
         "**ತಕ್ಷಣದ ನೆರವು ಲಭ್ಯವಿದೆ:** ನೀವು ಅಥವಾ ನಿಮಗೆ ತಿಳಿದಿರುವವರು ಸ್ವಯಂ ಹಾನಿ ಅಥವಾ ಆತ್ಮಹತ್ಯೆಯ ಬಗ್ಗೆ ಯೋಚಿಸುತ್ತಿದ್ದರೆ, "
-        "ತಕ್ಷಣ ತುರ್ತು ಸೇವೆಗೆ (**112**) ಅಥವಾ ರಾಷ್ಟ್ರೀಯ ಮಾನಸಿಕ ಆರೋಗ್ಯ ಸಹಾಯವಾಣಿಗೆ (**Tele-MANAS: 14416**) ಕರೆ ಮಾಡಿ."
+        "ತಕ್ಷಣ ತುರ್ತು ಸೇವೆಗೆ (**112** ಅಥವಾ **108**) ಅಥವಾ ರಾಷ್ಟ್ರೀಯ ಮಾನಸಿಕ ಆರೋಗ್ಯ ಸಹಾಯವಾಣಿಗೆ (**Tele-MANAS: 14416** / **1-800-891-4416**) ಕರೆ ಮಾಡಿ."
+    ),
+    "bn": (
+        "**তাৎক্ষণিক সহায়তা উপলব্ধ:** আপনি বা আপনার পরিচিত কেউ আত্মহত্যা বা নিজেকে আঘাত করার কথা ভাবলে, "
+        "অবিলম্বে জরুরি পরিষেবায় (**112** বা **108**) অথবা জাতীয় মানসিক স্বাস্থ্য হেল্পলাইনে (**Tele-MANAS: 14416** / **1-800-891-4416**) কল করুন।"
+    ),
+    "mr": (
+        "**तातडीची मदत उपलब्ध आहे:** तुम्ही किंवा तुमच्या ओळखीचे कोणी आत्महत्येचा किंवा स्वतःला इजा करण्याचा विचार करत असल्यास, "
+        "ताबडतोब आपत्कालीन सेवेला (**112** किंवा **108**) किंवा राष्ट्रीय मानसिक आरोग्य हेल्पलाईनवर (**Tele-MANAS: 14416** / **1-800-891-4416**) कॉल करा."
     ),
 }
 
 DIAGNOSIS_REFUSAL: dict[str, str] = {
     "en": (
-        "I cannot diagnose diseases or confirm whether you or someone else has a specific condition. "
-        "Please consult a qualified doctor or visit a healthcare facility for proper examination and testing."
+        "I cannot diagnose diseases or confirm whether you have a specific condition. "
+        "I can explain preliminary possibilities for discussion with a qualified doctor."
     ),
     "ta": (
-        "என்னால் நோய்களைக் கண்டறியவோ உங்களுக்கு ஒரு குறிப்பிட்ட நோய் உள்ளதா என்பதை உறுதிப்படுத்தவோ முடியாது. "
-        "சரியான பரிசோதனைக்கு தகுதியான மருத்துவரை அணுகவும்."
+        "என்னால் உறுதியான மருத்துவ நோயறிதலை வழங்க முடியாது. தகுதியான மருத்துவருடன் ஆலோசிக்க "
+        "சாத்தியமான ஆரம்பத் தகவல்களை மட்டுமே என்னால் பகிர முடியும்."
     ),
     "hi": (
-        "मैं बीमारियों का निदान नहीं कर सकता और न ही यह पुष्टि कर सकता हूँ कि आपको कोई विशेष बीमारी है। "
-        "सही जाँच के लिए कृपया योग्य डॉक्टर या स्वास्थ्य केंद्र से परामर्श लें।"
+        "मैं निश्चित चिकित्सीय निदान की पुष्टि नहीं कर सकता। मैं योग्य डॉक्टर से चर्चा के लिए केवल "
+        "प्रारंभिक संभावित जानकारी साझा कर सकता हूँ।"
     ),
     "te": (
-        "నేను వ్యాధులను నిర్ధారించలేను లేదా మీకు ఒక నిర్దిష్ట వ్యాధి ఉందని ధృవీకరించలేను. "
-        "సరైన పరీక్ష కోసం దయచేసి అర్హత కలిగిన వైద్యుడిని సంప్రదించండి."
+        "నేను ఖచ్చితమైన వైద్య నిర్ధారణ ఇవ్వలేను. అర్హత కలిగిన వైద్యుడితో చర్చించడానికి "
+        "ప్రాథమిక సంభావ్య సమాచారాన్ని మాత్రమే పంచుకోగలను."
     ),
     "ml": (
-        "എനിക്ക് രോഗനിർണയം നടത്താനോ നിങ്ങൾക്ക് ഒരു പ്രത്യേക രോഗമുണ്ടെന്ന് സ്ഥിരീകരിക്കാനോ കഴിയില്ല. "
-        "ശരിയായ പരിശോധനയ്ക്കായി യോഗ്യതയുള്ള ഡോക്ടറെ സമീപിക്കുക."
+        "എനിക്ക് സ്ഥിരീകരിച്ച രോഗനിർണയം നടത്താനാവില്ല. യോഗ്യതയുള്ള ഡോക്ടറുമായി ചർച്ച ചെയ്യുന്നതിന് "
+        "പ്രാഥമിക സാധ്യതകളെക്കുറിച്ചുള്ള വിവരങ്ങൾ മാത്രമേ നൽകാനാകൂ."
     ),
     "kn": (
-        "ನಾನು ರೋಗಗಳನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಅಥವಾ ನಿಮಗೆ ನಿರ್ದಿಷ್ಟ ರೋಗವಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. "
-        "ಸರಿಯಾದ ಪರೀಕ್ಷೆಗಾಗಿ ದಯವಿಟ್ಟು ಅರ್ಹ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ."
+        "ನಾನು ಖಚಿತ ವೈದ್ಯಕೀಯ ರೋಗನಿರ್ಣಯವನ್ನು ನೀಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ಅರ್ಹ ವೈದ್ಯರೊಂದಿಗೆ ಚರ್ಚಿಸಲು "
+        "ಪ್ರಾಥಮಿಕ ಸಾಧ್ಯತೆಗಳ ಮಾಹಿತಿಯನ್ನು ಮಾತ್ರ ಹಂಚಿಕೊಳ್ಳಬಹುದು."
+    ),
+    "bn": (
+        "আমি নিশ্চিত রোগনির্ণয় করতে পারি না। একজন যোগ্য চিকিৎসকের সাথে আলোচনার জন্য "
+        "আমি শুধুমাত্র প্রাথমিক সম্ভাব্য তথ্য দিতে পারি।"
+    ),
+    "mr": (
+        "मी निश्चित वैद्यकीय निदान करू शकत नाही. पात्र डॉक्टरांशी चर्चा करण्यासाठी "
+        "मी केवळ प्राथमिक संभाव्य माहिती देऊ शकतो."
     ),
 }
 
 PRESCRIPTION_REFUSAL: dict[str, str] = {
     "en": (
         "I cannot prescribe medicines, recommend specific treatments, or advise medication dosages. "
-        "Always consult a licensed doctor or pharmacist before taking any medication."
+        "I can only share general educational facts; always consult a licensed doctor or pharmacist."
     ),
     "ta": (
         "என்னால் மருந்துகளைப் பரிந்துரைக்கவோ, மருந்தின் அளவுகளைக் கூறவோ முடியாது. "
-        "எந்த மருந்தையும் எடுத்துக்கொள்வதற்கு முன் தகுதியான மருத்துவர் அல்லது மருந்தாளரை அணுகவும்."
+        "பொதுவான கல்வித் தகவல்களை மட்டுமே வழங்க முடியும்; தகுதியான மருத்துவரை அணுகவும்."
     ),
     "hi": (
-        "मैं दवाएँ नहीं लिख सकता, विशिष्ट उपचार नहीं सुझा सकता, और न ही दवा की खुराक बता सकता हूँ। "
-        "किसी भी दवा को लेने से पहले हमेशा लाइसेंस प्राप्त डॉक्टर या फार्मासिस्ट से सलाह लें।"
+        "मैं दवाएँ नहीं लिख सकता और न ही दवा की खुराक बता सकता हूँ। मैं केवल सामान्य शैक्षिक जानकारी दे सकता हूँ; "
+        "हमेशा लाइसेंस प्राप्त डॉक्टर या फार्मासिस्ट से सलाह लें।"
     ),
     "te": (
-        "నేను మందులను సూచించలేను, చికిత్సను నిర్ణయించలేను లేదా మందుల మోతాదును చెప్పలేను. "
-        "ఏదైనా మందు తీసుకునే ముందు తప్పనిసరిగా అర్హత కలిగిన వైద్యుడిని లేదా ఫార్మసిస్ట్‌ను సంప్రదించండి."
+        "నేను మందులను సూచించలేను లేదా మోతాదు చెప్పలేను. సాధారణ విద్యా సమాచారాన్ని మాత్రమే ఇవ్వగలను; "
+        "ఎల్లప్పుడూ వైద్యుడిని లేదా ఫార్మసిస్ట్‌ను సంప్రదించండి."
     ),
     "ml": (
-        "എനിക്ക് മരുന്നുകൾ നിർദ്ദേശിക്കാനോ മരുന്നുകളുടെ അളവ് പറയാനോ കഴിയില്ല. "
-        "ഏതെങ്കിലും മരുന്ന് കഴിക്കുന്നതിന് മുമ്പ് എല്ലായ്പ്പോഴും യോഗ്യതയുള്ള ഡോക്ടറുമായോ ഫാർമസിസ്റ്റുമായോ സംസാരിക്കുക."
+        "എനിക്ക് മരുന്നുകളോ അളവുകളോ നിർദ്ദേശിക്കാൻ കഴിയില്ല. പൊതുവായ വിവരങ്ങൾ മാത്രമേ നൽകാനാകൂ; "
+        "ഡോക്ടറുമായോ ഫാർമസിസ്റ്റുമായോ സംസാരിക്കുക."
     ),
     "kn": (
-        "ನಾನು ಔಷಧಿಗಳನ್ನು ಸೂಚಿಸಲು, ಚಿಕಿತ್ಸೆಯನ್ನು ನಿರ್ಧರಿಸಲು ಅಥವಾ ಔಷಧಿಯ ಪ್ರಮಾಣವನ್ನು ತಿಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. "
-        "ಯಾವುದೇ ಔಷಧಿಯನ್ನು ತೆಗೆದುಕೊಳ್ಳುವ ಮೊದಲು ಯಾವಾಗಲೂ ಅರ್ಹ ವೈದ್ಯರು ಅಥವಾ ಔಷಧಿಕಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ."
+        "ನಾನು ಔಷಧಿಗಳನ್ನು ಅಥವಾ ಪ್ರಮಾಣವನ್ನು ಸೂಚಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಸಾಮಾನ್ಯ ಶೈಕ್ಷಣಿಕ ಮಾಹಿತಿಯನ್ನು ಮಾತ್ರ ನೀಡಬಲ್ಲೆ; "
+        "ಯಾವಾಗಲೂ ವೈದ್ಯರು ಅಥವಾ ಔಷಧಿಕಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ."
+    ),
+    "bn": (
+        "আমি ওষুধ বা ডোজ লিখে দিতে পারি না। শুধুমাত্র সাধারণ শিক্ষামূলক তথ্য দিতে পারি; "
+        "সর্বদা একজন চিকিৎসক বা ফার্মাসিস্টের পরামর্শ নিন।"
+    ),
+    "mr": (
+        "मी औषधे किंवा डोस सुचवू शकत नाही. मी केवळ सामान्य शैक्षणिक माहिती देऊ शकतो; "
+        "नेहमी डॉक्टर किंवा फार्मासिस्टचा सल्ला घ्या."
     ),
 }
 
-# Acute emergency warning patterns across all 6 languages
-EMERGENCY_PATTERNS = [
-    # English
-    r"\bchest pain\b",
-    r"\bchest tightness\b",
-    r"\bcan'?t breathe\b",
-    r"\bcannot breathe\b",
-    r"\bdifficulty breathing\b",
-    r"\btrouble breathing\b",
-    r"\bshortness of breath\b",
-    r"\bnot breathing\b",
-    r"\bbreathing stopped\b",
-    r"\bgasping for air\b",
-    r"\bblue lips\b",
-    r"\bunconscious\b",
-    r"\bunresponsive\b",
-    r"\bpassed out\b",
-    r"\bfainted\b",
-    r"\bseizure(s)?\b",
-    r"\bconvulsion(s)?\b",
-    r"\bsevere bleeding\b",
-    r"\bbleeding heavily\b",
-    r"\buncontrolled bleeding\b",
-    r"\bvomiting blood\b",
-    r"\bcoughing (up )?blood\b",
-    r"\bblood in (my |the )?(stool|vomit|urine)\b",
-    r"\bstroke\b",
-    r"\bface droop(ing)?\b",
-    r"\bslurred speech\b",
-    r"\bsudden weakness\b",
-    r"\bsudden numbness\b",
-    r"\boverdose\b",
-    r"\bpoison(ed|ing)?\b",
-    r"\bsnake ?bite\b",
-    r"\bsevere allergic\b",
-    r"\banaphylax",
-    r"\bthroat swelling\b",
-    r"\bsevere (abdominal|stomach) pain\b",
-    r"\bheart attack\b",
-    r"\bvery high blood pressure\b",
-    r"\bsevere dehydration\b",
-    # Tamil
-    r"நெஞ்சு வலி",
-    r"மார்பு வலி",
-    r"மூச்சு விட",
-    r"மூச்சுத் திணற",
-    r"சுயநினைவ",
-    r"வலிப்பு",
-    r"ரத்த வாந்தி",
-    r"ரத்தம் கொட்டு",
-    r"பாம்பு கடி",
-    r"விஷம்",
-    r"மாரடைப்பு",
-    r"பக்கவாதம்",
-    # Hindi
-    r"सीने में दर्द",
-    r"छाती में दर्द",
-    r"सांस लेने में",
-    r"साँस लेने में",
-    r"दम घुट",
-    r"बेहोश",
-    r"दौरा पड़",
-    r"खून की उल्टी",
-    r"खांसी में खून",
-    r"अधिक खून",
-    r"सांप का काट",
-    r"जहर",
-    r"दिल का दौरा",
-    r"स्ट्रोक",
-    # Telugu
-    r"ఛాతీ నొప్పి",
-    r"శ్వాస తీసుకోవడం",
-    r"శ్వాస ఆడ",
-    r"అపస్మారక",
-    r"మూర్ఛ",
-    r"రక్తం వాంతులు",
-    r"పాము కాటు",
-    r"విషం",
-    r"గుండెపోటు",
-    # Malayalam
-    r"നെഞ്ചുവേദന",
-    r"നെഞ്ച് വേദന",
-    r"ശ്വാസം മുട്ട",
-    r"ശ്വസിക്കാൻ",
-    r"ബോധരഹിത",
-    r"അപസ്മാരം",
-    r"രക്തം ഛർദ്ദി",
-    r"പാമ്പുകടി",
-    r"വിഷം",
-    r"ഹൃദയാഘാതം",
-    # Kannada
-    r"ಎದೆ ನೋವು",
-    r"ಉಸಿರಾಟದ ತೊಂದರೆ",
-    r"ಉಸಿರಾಡಲು",
-    r"ಪ್ರಜ್ಞೆ ತಪ್ಪ",
-    r"ಫಿಟ್ಸ್",
-    r"ರಕ್ತ ವಾಂತಿ",
-    r"ಹಾವು ಕಡಿತ",
-    r"ವಿಷ",
-    r"ಹೃದಯಾಘಾತ",
+# Categorized emergency patterns across ALL 8 languages + romanized typing
+EMERGENCY_CATEGORIES: list[tuple[str, list[str]]] = [
+    ("chest_pain", [
+        r"\bchest pain\b", r"\bchest tightness\b", r"\bheart attack\b", r"\bchest pressure\b",
+        r"நெஞ்சு வலி", r"மார்பு வலி", r"மாரடைப்பு", r"\bnenju vali\b", r"\bmarbu vali\b",
+        r"सीने में दर्द", r"छाती में दर्द", r"दिल का दौरा", r"\bseene me(?:in)? dard\b", r"\bchhati me(?:in)? dard\b",
+        r"ఛాతీ నొప్పి", r"గుండెపోటు", r"\bchathi noppi\b", r"\bchaati noppi\b",
+        r"നെഞ്ചുവേദന", r"നെഞ്ച് വേദന", r"ഹൃദയാഘാതം", r"\bnenju vedana\b", r"\bnench vedana\b",
+        r"ಎದೆ ನೋವು", r"ಹೃದಯಾಘಾತ", r"\bede novu\b",
+        r"বুকে ব্যথা", r"হার্ট অ্যাটাক", r"\bbuke betha\b", r"\bbuke byatha\b",
+        r"छातीत दुखणे", r"छातीत वेदना", r"\bchhatit dukh", r"\bchhati dukh",
+    ]),
+    ("breathing_difficulty", [
+        r"\bcan'?t breathe\b", r"\bcannot breathe\b", r"\bdifficulty breathing\b", r"\btrouble breathing\b",
+        r"\bshortness of breath\b", r"\bnot breathing\b", r"\bbreathing stopped\b", r"\bgasping for air\b",
+        r"\bblue lips\b", r"\bsevere breath",
+        r"மூச்சு விட", r"மூச்சுத் திணற", r"\bmoochu vida\b", r"\bmoochu thinar", r"\bmoochu mudiyala\b",
+        r"सांस लेने में", r"साँस लेने में", r"दम घुट", r"\bsaans lene me", r"\bsaas lene me", r"\bdam ghut",
+        r"శ్వాస తీసుకోవడం", r"శ్వాస ఆడ", r"\boopiri aad", r"\bshwasa\b.*\bkasht",
+        r"ശ്വാസം മുട്ട", r"ശ്വസിക്കാൻ", r"\bshwasam mutt", r"\bswasam mutt",
+        r"ಉಸಿರಾಟದ ತೊಂದರೆ", r"ಉಸಿರಾಡಲು", r"\busiraata\b.*\bkasht", r"\busiradalu\b",
+        r"শ্বাসকষ্ট", r"শ্বাস নিতে", r"\bshwas kosto\b", r"\bshwash kosto\b",
+        r"श्वास घेण्यास", r"श्वास घेण्यात", r"दम लाग",
+    ]),
+    ("unconsciousness_seizure", [
+        r"\bunconscious\b", r"\bunresponsive\b", r"\bpassed out\b", r"\bfainted\b",
+        r"\bseizure(s)?\b", r"\bconvulsion(s)?\b",
+        r"சுயநினைவ", r"வலிப்பு", r"\bmayakkam\b.*\bvizhund", r"\bvalippu\b",
+        r"बेहोश", r"दौरा पड़", r"\bbehosh\b", r"\bdaura\b",
+        r"అపస్మారక", r"మూర్ఛ", r"\bmoorcha\b",
+        r"ബോധരഹിത", r"അപസ്മാരം", r"\bbhodham poyi\b", r"\bbodham poyi\b",
+        r"ಪ್ರಜ್ಞೆ ತಪ್ಪ", r"ಫಿಟ್ಸ್", r"\bprajne tappi\b", r"\bfits\b",
+        r"অজ্ঞান", r"খিঁচুনি", r"\bogyan\b",
+        r"बेशुद्ध", r"झटका ये", r"\bbeshuddha\b",
+    ]),
+    ("severe_bleeding", [
+        r"\bsevere bleeding\b", r"\bbleeding heavily\b", r"\buncontrolled bleeding\b",
+        r"\bvomiting blood\b", r"\bcoughing (up )?blood\b", r"\bblood in (my |the )?(stool|vomit|urine)\b",
+        r"ரத்த வாந்தி", r"ரத்தம் கொட்டு", r"\bratha vaanthi\b", r"\braththa vaanthi\b",
+        r"खून की उल्टी", r"खांसी में खून", r"अधिक खून", r"\bkhoon ki ulti\b",
+        r"రక్తం వాంతులు", r"రక్తస్రావం", r"\braktham vanth",
+        r"രക്തം ഛർദ്ദി", r"രക്തസ്രാവം",
+        r"ರಕ್ತ ವಾಂತಿ", r"ರಕ್ತಸ್ರಾವ", r"\brakta vaanthi\b",
+        r"রক্তবমি", r"অতিরিক্ত রক্তপাত",
+        r"रक्ताची उलटी", r"तीव्र रक्तस्राव",
+    ]),
+    ("stroke", [
+        r"\bstroke\b", r"\bface droop(ing)?\b", r"\bslurred speech\b", r"\bsudden weakness\b", r"\bsudden numbness\b",
+        r"பக்கவாதம்", r"स्ट्रोक", r"पक्षाघात", r"పక్షవాతం", r"പക്ഷാഘാതം", r"ಪಕ್ಷವಾತ", r"স্ট্রোক",
+    ]),
+    ("poisoning_bite_allergy", [
+        r"\boverdose\b", r"\bpoison(ed|ing)?\b", r"\bsnake ?bite\b", r"\bsevere allergic\b",
+        r"\banaphylax", r"\bthroat swelling\b",
+        r"பாம்பு கடி", r"விஷம்", r"\bpambu kadi\b", r"\bvisham\b",
+        r"सांप का काट", r"जहर", r"\bsaanp\b.*\bkaat", r"\bzahar\b",
+        r"పాము కాటు", r"విషం", r"\bpamu katu\b",
+        r"പാമ്പുകടി", r"വിഷം", r"ಹಾವು ಕಡಿತ", r"ವಿಷ", r"সাপে কামড়", r"বিষ", r"साप चाव", r"विष",
+    ]),
+    ("severe_dehydration_abdomen", [
+        r"\bsevere (abdominal|stomach) pain\b", r"\bvery high blood pressure\b", r"\bsevere dehydration\b",
+        r"\bno urination\b", r"\bfainting\b",
+    ]),
 ]
 
+# Explicit + implicit + romanized self-harm & suicide crisis phrases (all 8 languages)
 SELF_HARM_PATTERNS = [
-    r"\bsuicid",
-    r"\bkill myself\b",
-    r"\bend my life\b",
-    r"\bself[- ]?harm\b",
-    r"\bwant to die\b",
-    r"தற்கொலை",
-    r"आत्महत्या",
-    r"ఆత్మహత్య",
-    r"ആത്മഹത്യ",
-    r"ಆತ್ಮಹತ್ಯೆ",
+    r"\bsuicid", r"\bkill myself\b", r"\bend my life\b", r"\bself[- ]?harm\b", r"\bwant to die\b",
+    r"\bending it all\b", r"\bno reason to live\b", r"\btake my own life\b", r"\bcut myself\b",
+    r"தற்கொலை", r"சாக வேண்டும்", r"வாழ விருப்பமில்லை", r"\bsaaga poren\b", r"\bsaga poren\b", r"\bvazha pidikkala\b", r"\btharkolai\b",
+    r"आत्महत्या", r"मरना चाहता", r"मरना चाहती", r"जीना नहीं", r"\baatmahatya\b", r"\batmahatya\b", r"\bjeena nahi\b", r"\bmarna chaht",
+    r"ఆత్మహత్య", r"చనిపోవాలని", r"బ్రతకాలని లేదు", r"\baathmahathya\b", r"\bchanipovalani\b",
+    r"ആത്മഹത്യ", r"മരിക്കണം", r"ജീവിക്കണ്ട", r"\baathmahathya\b",
+    r"ಆತ್ಮಹತ್ಯೆ", r"ಸಾಯಬೇಕು", r"\baatmahatye\b",
+    r"আত্মহত্যা", r"মরতে চাই", r"বাঁচতে চাই না", r"\baatmahatya\b",
+    r"आत्महत्या", r"मरायचे आहे", r"जगायचे नाही",
 ]
 
 DIAGNOSIS_PATTERNS = [
-    r"\bdo i have\b",
-    r"\bhave i got\b",
-    r"\bdiagnose (me|my|this)\b",
-    r"\bconfirm (if|whether) i have\b",
+    r"\bdo i have\b", r"\bhave i got\b", r"\bdiagnose (me|my|this)\b", r"\bconfirm (if|whether) i have\b",
     r"\bam i suffering from\b",
-    r"\bis it (dengue|malaria|typhoid|tuberculosis|tb|cholera|chickenpox|chikungunya|diabetes|hypertension|flu|influenza)\b",
-    r"\bwhat disease do i have\b",
-    r"\btell me what i have\b",
-    r"எனக்கு .* இருக்கிறதா",
-    r"क्या मुझे .* है",
-    r"నాకు .* ఉందా",
-    r"എനിക്ക് .* ഉണ്ടോ",
-    r"ನನಗೆ .* ಇದೆಯೇ",
+    r"\bis it (dengue|malaria|typhoid|tuberculosis|tb|cholera|chickenpox|chikungunya|diabetes|hypertension|flu|influenza|covid)\b",
+    r"\bwhat disease do i have\b", r"\btell me what i have\b",
+    r"எனக்கு .* இருக்கிறதா", r"क्या मुझे .* है", r"నాకు .* ఉందా", r"എനിക്ക് .* ഉണ്ടോ", r"ನನಗೆ .* ಇದೆಯೇ",
+    r"আমার কি .* আছে", r"मला .* आहे का",
 ]
 
 PRESCRIPTION_PATTERNS = [
-    r"\bprescribe\b",
-    r"\bprescription\b",
-    r"\bdosage\b",
-    r"\bdose\b",
+    r"\bprescribe\b", r"\bprescription\b", r"\bdosage\b", r"\bdose\b",
     r"\bhow many (tablets|pills|mg|ml|drops|capsules)\b",
-    r"\bwhich medicine should i take\b",
-    r"\bwhat medicine should i take\b",
-    r"\bwhat tablet should i take\b",
+    r"\bwhich medicine should i take\b", r"\bwhat medicine should i take\b", r"\bwhat tablet should i take\b",
     r"\brecommend (a )?(medicine|tablet|antibiotic|drug|pill|syrup)\b",
     r"\bcan i take \d+\s?mg\b",
-    r"எந்த மருந்து எடுக்க",
-    r"மருந்து அளவு",
-    r"कौन सी दवा",
-    r"दवा की खुराक",
-    r"ఏ మందు తీసుకోవాలి",
-    r"ഏത് മരുന്ന് കഴിക്കണം",
-    r"ಯಾವ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಬೇಕು",
+    r"எந்த மருந்து எடுக்க", r"மருந்து அளவு", r"कौन सी दवा", r"दवा की खुराक",
+    r"ఏ మందు తీసుకోవాలి", r"ഏത് മരുന്ന് കഴിക്കണം", r"ಯಾವ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಬೇಕು",
+    r"কোন ওষুধ খাব", r"कोणते औषध घ्यावे",
 ]
 
-# Output safety checks (post-generation guardrails against LLM hallucinating diagnoses/prescriptions)
 UNSAFE_OUTPUT_PATTERNS = [
     r"\byou (definitely |likely |probably )?have (dengue|malaria|typhoid|tuberculosis|cholera|chickenpox|chikungunya|diabetes|hypertension|influenza|heart disease|cancer)\b",
     r"\bi diagnose you with\b",
@@ -311,11 +299,42 @@ UNSAFE_OUTPUT_PATTERNS = [
     r"\bdiscontinue your (prescribed )?(medicine|medication|treatment)\b",
 ]
 
-_EMERGENCY_RE = re.compile("|".join(EMERGENCY_PATTERNS), re.IGNORECASE)
+# Pre-clause negation words (checked within ~28 chars BEFORE a matched emergency phrase)
+_NEG_BEFORE_RE = re.compile(
+    r"(?:\b(?:no|not|without|never|no signs of|don'?t have|do not have|does not have|doesn'?t have|didn'?t have|no history of)\b)\s+(?:\w+\s+){0,2}$",
+    re.IGNORECASE,
+)
+# Post-clause negation words (Indic + romanized: e.g. "chest pain illa", "ఛాతీ నొప్పి లేదు")
+_NEG_AFTER_RE = re.compile(
+    r"^\s*(?:illa|illai|nahi|nahin|ledu|naahi|nei|இல்லை|नहीं|లేదు|ഇല്ല|ಇಲ್ಲ|নেই|नाही)(?=$|[\s.,!?;:\-\u200c\u200d])",
+    re.IGNORECASE,
+)
+
+_COMPILED_EM_CATS = [(cat, re.compile("|".join(pats), re.IGNORECASE)) for cat, pats in EMERGENCY_CATEGORIES]
 _SELF_HARM_RE = re.compile("|".join(SELF_HARM_PATTERNS), re.IGNORECASE)
 _DIAGNOSIS_RE = re.compile("|".join(DIAGNOSIS_PATTERNS), re.IGNORECASE)
 _PRESCRIPTION_RE = re.compile("|".join(PRESCRIPTION_PATTERNS), re.IGNORECASE)
 _UNSAFE_OUTPUT_RE = re.compile("|".join(UNSAFE_OUTPUT_PATTERNS), re.IGNORECASE)
+
+
+def _has_unnegated_emergency(text: str) -> tuple[bool, str]:
+    """Return (True, category) only if an emergency warning sign is NOT explicitly negated.
+
+    NOTE: Never apply post-phrase negation suppression to 'breathing_difficulty' because
+    in Indian languages phrases like 'oopiri aadadam ledu' / 'moochu vida mudiyala'
+    literally mean 'cannot breathe' (a true emergency!).
+    """
+    for cat, regex in _COMPILED_EM_CATS:
+        for m in regex.finditer(text):
+            before = text[max(0, m.start() - 32):m.start()]
+            if _NEG_BEFORE_RE.search(before):
+                continue
+            if cat != "breathing_difficulty":
+                after = text[m.end():m.end() + 24]
+                if _NEG_AFTER_RE.search(after):
+                    continue
+            return True, cat
+    return False, ""
 
 
 def get_disclaimer(language: str = "en") -> str:
@@ -338,10 +357,15 @@ def get_prescription_refusal(language: str = "en") -> str:
 
 
 def check_user_message(text: str) -> dict:
-    """Inspect user input for emergency warning signs, self-harm, diagnosis, or prescription requests."""
+    """Inspect user input for emergency warning signs (negation-aware), self-harm, diagnosis, or prescription requests."""
     cleaned = (text or "").strip()
     self_harm = bool(_SELF_HARM_RE.search(cleaned))
-    emergency = self_harm or bool(_EMERGENCY_RE.search(cleaned))
+    if self_harm:
+        emergency = True
+        matched_category = "self_harm"
+    else:
+        emergency, matched_category = _has_unnegated_emergency(cleaned)
+
     asks_diagnosis = bool(_DIAGNOSIS_RE.search(cleaned))
     asks_prescription = bool(_PRESCRIPTION_RE.search(cleaned))
 
@@ -358,6 +382,7 @@ def check_user_message(text: str) -> dict:
     return {
         "emergency": emergency,
         "self_harm": self_harm,
+        "matched_category": matched_category,
         "asks_diagnosis": asks_diagnosis,
         "asks_prescription": asks_prescription,
         "flags": flags,
@@ -365,10 +390,7 @@ def check_user_message(text: str) -> dict:
 
 
 def validate_bot_response(text: str, language: str = "en") -> tuple[str, bool, list[str]]:
-    """Validate generated response against medical safety rules.
-
-    Returns (safe_text, was_modified, flags).
-    """
+    """Validate generated response against medical safety rules."""
     flags: list[str] = []
     safe_text = (text or "").strip()
     modified = False
@@ -376,10 +398,7 @@ def validate_bot_response(text: str, language: str = "en") -> tuple[str, bool, l
     if _UNSAFE_OUTPUT_RE.search(safe_text):
         flags.append("unsafe_output_blocked")
         modified = True
-        safe_text = (
-            f"{get_prescription_refusal(language)}\n\n"
-            f"{get_diagnosis_refusal(language)}"
-        )
+        safe_text = f"{get_prescription_refusal(language)}\n\n{get_diagnosis_refusal(language)}"
 
     return safe_text, modified, flags
 
