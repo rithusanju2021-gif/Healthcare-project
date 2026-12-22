@@ -36,6 +36,7 @@ const Api = (() => {
       s.removeItem(REFRESH_KEY);
       s.removeItem(USER_KEY);
       s.removeItem(REMEMBER_KEY);
+      s.removeItem("phc_auth_provider");
     });
   }
   function setSession(token, user, remember, refreshToken = null) {
@@ -57,11 +58,15 @@ const Api = (() => {
 
   let refreshPromise = null;
   async function tryRefresh() {
-    const rt = getRefreshToken();
-    if (!rt) return false;
     if (!refreshPromise) {
       refreshPromise = (async () => {
         try {
+          if (typeof SupabaseAuth !== "undefined" && SupabaseAuth.isSupabaseSession()) {
+            const sbSess = await SupabaseAuth.refreshSession();
+            return Boolean(sbSess && sbSess.access_token);
+          }
+          const rt = getRefreshToken();
+          if (!rt) return false;
           const res = await fetch(API_BASE_URL + "/api/auth/refresh", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -149,6 +154,8 @@ const Api = (() => {
 
     /* System */
     health:          () => request("/api/health", { auth: false, timeout: 6000 }),
+    publicConfig:    () => request("/api/config/public", { auth: false, timeout: 6000 }),
+    supabaseSync:    payload => request("/api/auth/supabase/sync", { method: "POST", body: payload }),
 
     /* Chatbot & feedback (including real-time SSE streaming) */
     chat:            payload => request("/api/chat", { method: "POST", body: payload }),
@@ -244,7 +251,10 @@ const Api = (() => {
     verifyOtp:       payload => request("/api/auth/verify-otp", { method: "POST", body: payload, auth: false }),
     refreshSession:  refresh_token => request("/api/auth/refresh", { method: "POST", body: { refresh_token }, auth: false }),
     sessionInfo:     () => request("/api/auth/session"),
-    logout:          () => request("/api/auth/logout", { method: "POST" }),
+    logout:          async () => {
+      try { if (typeof SupabaseAuth !== "undefined" && SupabaseAuth.isSupabaseSession()) await SupabaseAuth.signOut(); } catch { /* ignore */ }
+      return request("/api/auth/logout", { method: "POST" });
+    },
     logoutAll:       () => request("/api/auth/logout-all", { method: "POST" }),
     forgotPassword:  payload => request("/api/forgot-password", { method: "POST", body: payload, auth: false }),
     resetPassword:   payload => request("/api/reset-password", { method: "POST", body: payload, auth: false }),

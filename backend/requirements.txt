@@ -6,6 +6,7 @@ Flask-SQLAlchemy>=3.1.1
 Flask-Limiter>=3.9.0
 SQLAlchemy>=2.0.36
 psycopg[binary]>=3.2.3
+PyJWT[crypto]>=2.9.0
 python-dotenv>=1.0.1
 
 # NLP and ML

@@ -78,6 +78,7 @@ class User(db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
+    supabase_uid = db.Column(db.String(36), unique=True, nullable=True, index=True)
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), unique=True, nullable=True, index=True)
     is_email_verified = db.Column(db.Boolean, nullable=False, default=False)
@@ -102,6 +103,7 @@ class User(db.Model):
         email_out = mask_email(self.email) if mask_contact else self.email
         data = {
             "id": self.id,
+            "supabase_uid": self.supabase_uid,
             "name": self.name,
             "email": email_out,
             "email_masked": mask_email(self.email),

@@ -107,6 +107,14 @@ def migrate_sqlite_file(db_path: Path) -> list[str]:
                     conn.execute("COMMIT")
                     actions.append("Migrated 'users' table (added email/phone verification & activity columns; nullable email/password_hash).")
 
+        # 1b. Non-destructively add supabase_uid for Supabase Auth linking
+        if _table_exists(conn, "users"):
+            u_cols_after = _existing_columns(conn, "users")
+            if "supabase_uid" not in u_cols_after:
+                conn.execute("ALTER TABLE users ADD COLUMN supabase_uid VARCHAR(36)")
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_supabase_uid ON users (supabase_uid)")
+                actions.append("Added 'users.supabase_uid'.")
+
         # 2. Add missing columns to admins
         if _table_exists(conn, "admins"):
             a_cols = _existing_columns(conn, "admins")
@@ -215,6 +223,8 @@ def _migrate_postgres() -> list[str]:
         ("Added users.phone_number", "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number VARCHAR(20)"),
         ("Added users.is_phone_verified", "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_phone_verified BOOLEAN NOT NULL DEFAULT FALSE"),
         ("Added users.last_active_at", "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ"),
+        ("Added users.supabase_uid", "ALTER TABLE users ADD COLUMN IF NOT EXISTS supabase_uid VARCHAR(36)"),
+        ("Index users.supabase_uid", "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_supabase_uid ON users (supabase_uid) WHERE supabase_uid IS NOT NULL"),
         ("Made users.email nullable", "ALTER TABLE users ALTER COLUMN email DROP NOT NULL"),
         ("Made users.password_hash nullable", "ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL"),
         ("Added admins.last_login_at", "ALTER TABLE admins ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ"),

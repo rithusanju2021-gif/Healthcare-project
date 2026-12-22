@@ -13,6 +13,13 @@ from flask import current_app, jsonify, request, session
 
 from app.extensions import db
 from app.models import User, UserSession, utcnow
+from app.services.supabase_auth import (
+    SupabaseAuthError,
+    is_jwt_format,
+    is_supabase_auth_configured,
+    sync_supabase_user,
+    verify_supabase_jwt,
+)
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
@@ -197,11 +204,28 @@ def _resolve_session_and_user() -> tuple[User | None, UserSession | None]:
     request._auth_checked = True
     request._current_user = None
     request._current_session = None
+    request._auth_provider = None
+    request._supabase_claims = None
 
     raw_token = extract_raw_token()
     if not raw_token:
         return None, None
 
+    # 1. Server-side Supabase Auth JWT verification (Email OTP + Phone SMS OTP)
+    if is_jwt_format(raw_token) and is_supabase_auth_configured(current_app.config):
+        try:
+            claims = verify_supabase_jwt(raw_token, current_app.config)
+            user = sync_supabase_user(claims)
+            if user is None or not user.is_active:
+                return None, None
+            request._current_user = user
+            request._auth_provider = "supabase"
+            request._supabase_claims = claims
+            return user, None
+        except SupabaseAuthError:
+            return None, None
+
+    # 2. Existing opaque DB-backed Bearer/cookie session token
     token_digest = hash_token(raw_token)
     user_session = UserSession.query.filter_by(token_hash=token_digest, revoked=False).first()
     if user_session is None or _is_expired(user_session.expires_at):
@@ -211,7 +235,7 @@ def _resolve_session_and_user() -> tuple[User | None, UserSession | None]:
     if user is None or not user.is_active:
         return None, None
 
-    # Update last_active_at at most once per minute to keep SQLite writes light
+    # Update last_active_at at most once per minute to keep writes light
     now = utcnow()
     last = user.last_active_at
     if last is None or (now - (last.replace(tzinfo=timezone.utc) if last.tzinfo is None else last)).total_seconds() > 60:
@@ -220,7 +244,18 @@ def _resolve_session_and_user() -> tuple[User | None, UserSession | None]:
 
     request._current_user = user
     request._current_session = user_session
+    request._auth_provider = "local"
     return user, user_session
+
+
+def get_current_auth_provider() -> str | None:
+    _resolve_session_and_user()
+    return getattr(request, "_auth_provider", None)
+
+
+def get_current_supabase_claims() -> dict | None:
+    _resolve_session_and_user()
+    return getattr(request, "_supabase_claims", None)
 
 
 def get_current_user(optional: bool = False) -> User | None:
@@ -267,11 +302,12 @@ def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         user, user_session = _resolve_session_and_user()
-        if user is None or user_session is None:
+        if user is None:
             return json_error("Administrator authentication required.", 401)
         if user.role != "admin" or user.admin_profile is None:
             return json_error("Admin access required. You do not have permission to perform this action.", 403)
-        if user_session.auth_scope != "admin":
+        # Legacy opaque user tokens must still sign in via /api/admin/login
+        if user_session is not None and user_session.auth_scope != "admin":
             return json_error("Please sign in through the dedicated admin login portal.", 403)
         return fn(*args, **kwargs)
 

@@ -11,7 +11,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth_utils import (
     create_session_token,
+    get_current_auth_provider,
     get_current_session,
+    get_current_supabase_claims,
     get_current_user,
     get_json_body,
     hash_token,
@@ -37,6 +39,11 @@ from app.models import (
 )
 from app.services.email_service import EmailUnavailableError, get_email_status, send_password_reset_email
 from app.services.otp import OTPError, issue_and_send_otp, verify_otp_code
+from app.services.supabase_auth import (
+    _sync_postgres_profile,
+    get_public_supabase_config,
+    sync_supabase_user,
+)
 
 logger = logging.getLogger(__name__)
 auth_bp = Blueprint("auth", __name__)
@@ -97,6 +104,63 @@ def _resolve_channel_and_target(data: dict) -> tuple[str | None, str | None, str
         return "phone", val, None
 
     return None, None, "Provide a valid email address or mobile number."
+
+
+# ---------- Public Frontend Configuration (Non-Secret) ----------
+@auth_bp.get("/api/config/public")
+def public_frontend_config():
+    """Return non-secret Supabase Auth settings for the HTML/JS frontend."""
+    return jsonify({"success": True, **get_public_supabase_config(current_app.config)})
+
+
+# ---------- Verified Supabase Auth Profile Sync ----------
+@auth_bp.post("/api/auth/supabase/sync")
+@login_required
+@limiter.limit(_auth_limit)
+def supabase_sync_profile():
+    """Sync permitted profile fields for a verified Supabase Auth Bearer token.
+
+    Never accepts role, is_active, or user_id from the frontend body.
+    """
+    claims = get_current_supabase_claims()
+    if claims is None:
+        return json_error("A verified Supabase Auth access token is required.", 401)
+
+    data = get_json_body() or {}
+    full_name_override = None
+    if "full_name" in data or "name" in data:
+        raw_name = data.get("full_name") if "full_name" in data else data.get("name")
+        if raw_name is not None and str(raw_name).strip():
+            ok_name, name_or_err = validate_name(raw_name)
+            if not ok_name:
+                return json_error(name_or_err, 400)
+            full_name_override = name_or_err
+
+    language_override = None
+    if "preferred_language" in data or "language" in data:
+        raw_lang = data.get("preferred_language") if "preferred_language" in data else data.get("language")
+        if raw_lang is not None and str(raw_lang).strip():
+            ok_lang, lang_or_err = validate_language(raw_lang, default="en")
+            if not ok_lang:
+                return json_error(lang_or_err, 400)
+            language_override = lang_or_err
+
+    user = sync_supabase_user(
+        claims,
+        full_name_override=full_name_override,
+        language_override=language_override,
+    )
+    if user is None:
+        return json_error("Account is disabled or could not be synchronized.", 403)
+
+    return jsonify(
+        {
+            "success": True,
+            "message": "Profile synchronized.",
+            "auth_provider": "supabase",
+            "user": user.to_dict(include_stats=True),
+        }
+    )
 
 
 # ---------- Unified Registration (/api/auth/register) ----------
@@ -520,16 +584,20 @@ def auth_refresh():
 def auth_session_info():
     user = get_current_user()
     sess = get_current_session()
+    provider = get_current_auth_provider() or "local"
+    claims = get_current_supabase_claims()
     active_count = UserSession.query.filter_by(user_id=user.id, revoked=False).count()
     return jsonify(
         {
             "success": True,
+            "auth_provider": provider,
             "user": user.to_dict(include_stats=True),
             "session": {
-                "scope": sess.auth_scope if sess else "user",
+                "provider": provider,
+                "scope": sess.auth_scope if sess else ("admin" if user.role == "admin" else "user"),
                 "created_at": iso_utc(sess.created_at) if sess else None,
-                "expires_at": iso_utc(sess.expires_at) if sess else None,
-                "active_sessions_count": active_count,
+                "expires_at": iso_utc(sess.expires_at) if sess else (claims or {}).get("expires_at"),
+                "active_sessions_count": active_count if sess else 1,
             },
         }
     )
@@ -722,6 +790,8 @@ def update_profile():
                 user.is_phone_verified = False
 
     db.session.commit()
+    if user.supabase_uid:
+        _sync_postgres_profile(user, user.supabase_uid)
     return jsonify({"success": True, "message": "Profile updated.", "user": user.to_dict(include_stats=True)})
 
 

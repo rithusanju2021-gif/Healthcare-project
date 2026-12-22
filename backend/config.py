@@ -113,6 +113,22 @@ class BaseConfig:
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
 
+    # Supabase Auth (Email OTP + Phone SMS OTP JWT verification)
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    SUPABASE_PUBLISHABLE_KEY = (
+        os.getenv("SUPABASE_PUBLISHABLE_KEY")
+        or os.getenv("SUPABASE_ANON_KEY")
+        or ""
+    ).strip()
+    SUPABASE_SECRET_KEY = (
+        os.getenv("SUPABASE_SECRET_KEY")
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or ""
+    ).strip()
+    SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET", "").strip()
+    SUPABASE_JWT_AUDIENCE = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated").strip()
+    SUPABASE_JWKS_CACHE_SECONDS = int(os.getenv("SUPABASE_JWKS_CACHE_SECONDS", "300"))
+
     # OTP and SMS configuration
     OTP_EXPIRY_SECONDS = int(os.getenv("OTP_EXPIRY_SECONDS", "300"))
     OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
@@ -206,6 +222,10 @@ class TestingConfig(BaseConfig):
     TRANSLATION_PROVIDER = "none"
     LIBRETRANSLATE_URL = ""
     COOKIE_SECURE = False
+    SUPABASE_URL = ""
+    SUPABASE_PUBLISHABLE_KEY = ""
+    SUPABASE_SECRET_KEY = ""
+    SUPABASE_JWT_SECRET = ""
 
 
 class ProductionConfig(BaseConfig):

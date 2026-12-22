@@ -167,8 +167,10 @@ Healthcare-project/
 │       │   ├── chatbot.css                # Chat workspace styling
 │       │   ├── dashboard.css              # Legacy dashboard layout styles
 │       │   └── responsive.css             # Responsive breakpoint overrides
-│       └── js/
-│           ├── api.js                     # Centralized Fetch wrapper & API_BASE_URL
+│       ├── js/
+│       │   ├── api.js                     # Centralized Fetch wrapper, refresh & API_BASE_URL
+│       │   ├── supabase-config.js         # Non-secret public Supabase Auth config for Vercel
+│       │   ├── supabase-client.js         # Browser Supabase Auth Email/SMS OTP wrapper
 │           ├── language.js                # 6-language UI translation strings & state
 │           ├── main.js                    # Shared header/footer, modals, toasts, API status
 │           ├── voice.js                   # Web Speech API STT & TTS helper
@@ -201,7 +203,8 @@ Healthcare-project/
     ├── README.md                          # Backend-specific setup reference
     ├── database/
     │   ├── public_health.db               # Local SQLite database (auto-created & seeded)
-    │   └── supabase_rls_and_indexes.sql   # Idempotent Supabase RLS policies & composite indexes
+    │   ├── supabase_rls_and_indexes.sql   # Idempotent Supabase RLS policies & composite indexes
+    │   └── supabase_auth_profiles_migration.sql # Supabase Auth profiles, triggers & owner RLS
     ├── app/
     │   ├── __init__.py                    # Flask app factory, CORS, security headers, errors
     │   ├── extensions.py                  # db, bcrypt, cors, limiter, SQLite FK pragma
@@ -239,6 +242,7 @@ Healthcare-project/
         ├── test_upgrade.py                # Phone OTP, admin isolation, analytics, moderation, migration
         ├── test_master_upgrade.py         # Dual email/phone auth, refresh rotation, dashboard, status
         ├── test_groq_integration.py       # Groq GPT-OSS 120B, MedlinePlus, SSE streaming & safety
+        ├── test_supabase_auth.py          # Supabase RS256/HS256 JWT verification, sync & RLS safety
         └── test_supabase_deploy.py        # Supabase URL/pooling, 503 DB handler, CORS regex & Groq KPIs
 ```
 
@@ -327,6 +331,38 @@ python -m http.server 8001
 ### 12. Open in Browser
 - **User Portal:** `http://127.0.0.1:8000/index.html`
 - **Admin Login & Monitoring Dashboard:** `http://127.0.0.1:8001/login.html`
+
+### Supabase Auth Setup (Email OTP + Phone SMS OTP)
+
+Arogya AI supports **dual-channel Supabase Auth** (**Email OTP** and **Phone SMS OTP** with international E.164 formatting defaulting to India **`+91`**) while preserving all existing integer-ID `public.users`, admins, chat conversations, and Groq chatbot features.
+
+1. **Run the Database Migration & RLS Policies (Supabase Dashboard → SQL Editor):**
+   - First run [supabase_rls_and_indexes.sql](backend/database/supabase_rls_and_indexes.sql) (locks down private tables + adds composite indexes).
+   - Then run [supabase_auth_profiles_migration.sql](backend/database/supabase_auth_profiles_migration.sql):
+     - Adds non-destructive `supabase_uid` to `public.users`.
+     - Creates `public.profiles` (`id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE`, `legacy_user_id`, `full_name`, `email`, `phone`, `preferred_language`, `role`, `created_at`, `updated_at`).
+     - Installs `handle_new_auth_user()` trigger (never overwrites profiles, never resets existing admin roles, always defaults new users to `'user'`) and `protect_profile_role_and_timestamps()` trigger (blocks role/ID tampering).
+     - Enables RLS so users can only read/update safe fields on their own profile and only access their own `chat_sessions` / `chat_messages`.
+2. **Configure Email OTP (Supabase Dashboard → Authentication):**
+   - Go to **Authentication → Providers → Email** and enable **Email**.
+   - Go to **Authentication → Email Templates → Magic Link / One-Time Password** and include `{{ .Token }}` so users receive a **6-digit numeric OTP** (instead of only a link).
+   - Configure custom SMTP under **Project Settings → Authentication → SMTP Settings** for reliable production email delivery (Resend, Brevo, Gmail App Password, AWS SES, etc.).
+   - Set OTP expiry under **Authentication → Providers → Email → Email OTP Expiration** (default `300`–`3600` seconds; frontend timer defaults to `OTP_EXPIRY_SECONDS=300`).
+3. **Configure Phone SMS OTP (India `+91` + International E.164):**
+   - Go to **Authentication → Providers → Phone** and enable **Phone**.
+   - Select a real SMS provider (Twilio, MessageBird, Vonage, or Textlocal/Custom SMS Hook for India DLT compliance).
+   - Enter provider credentials inside the **Supabase Dashboard** (never commit them to Git).
+   - Set **SMS OTP Length** to `6`.
+4. **Environment Variables (Never Expose Secret Keys):**
+   - **Render Backend:**
+     - `SUPABASE_URL` — `https://<project-ref>.supabase.co`
+     - `SUPABASE_PUBLISHABLE_KEY` — Supabase publishable/anon key (safe to expose via `GET /api/config/public`)
+     - `SUPABASE_SECRET_KEY` — server-side secret/service-role key (keep strictly on Render!)
+     - `SUPABASE_JWT_SECRET` — optional, only if your Supabase project still issues legacy `HS256` JWTs (`ES256`/`RS256` are verified automatically via JWKS at `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`)
+   - **Vercel User Frontend (`arogya-ai-frontend/frontend/`):**
+     - Automatically loads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from Render's `GET /api/config/public`. Optionally set them directly inside [supabase-config.js](arogya-ai-frontend/frontend/js/supabase-config.js).
+     - **Never** add `SUPABASE_SECRET_KEY` or `service_role` keys to frontend files!
+5. **Fallback Behaviour:** When `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` are not set (e.g., offline local dev), the login/registration UI automatically uses the existing Flask backend OTP/password endpoints honestly (returning HTTP `503` if SMS/SMTP providers are unconfigured — never faking OTPs).
 
 ### Production Deployment Architecture (Vercel + Render + Supabase)
 
@@ -694,7 +730,7 @@ pytest -v
 
 ### Verified Test Coverage
 
-Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **45 passed, 0 failed** (including Groq, MedlinePlus, SSE streaming, and Supabase/Vercel/Render deployment checks):
+Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb=short` — **49 passed, 0 failed** (including Supabase Auth RS256/HS256 JWT security, Groq, MedlinePlus, SSE streaming, and Supabase/Vercel/Render deployment checks):
 
 | Test File | What Is Verified |
 |---|---|
@@ -706,6 +742,7 @@ Last executed command: `backend\.venv\Scripts\python.exe -m pytest tests -v --tb
 | `tests/test_master_upgrade.py` | Full registration with email+phone, independent Email & Phone OTP/Password login, honest `503` when SMTP is unconfigured, access+refresh token rotation & `logout-all`, password reset E2E, password change & account deletion, paginated/searchable chat history, real user dashboard stats, public Health Awareness Library API, admin user activate/disable (session revocation & self-lockout block), admin refresh rotation, and date-window analytics (`?days=`) |
 | `tests/test_groq_integration.py` | MedlinePlus XML parser hardening (DTD/untrusted URL rejection), Groq primary provider + required disclaimer, graceful `429`/error fallback to local NLP, SSE streaming endpoint, medical safety guardrails, secret-free `/api/health` Groq readiness, and Groq telemetry metrics |
 | `tests/test_supabase_deploy.py` | Supabase `postgres://`/`postgresql://` → `postgresql+psycopg://` + `sslmode=require` normalization, PostgreSQL vs SQLite engine pool options, `database_dialect` in `/api/health` without secret leaks, safe `503` `SQLAlchemyError` rollback handler, `CORS_ORIGIN_REGEX` matching for Vercel previews, and Groq admin KPI aggregation |
+| `tests/test_supabase_auth.py` | Secret-free `/api/config/public`, RS256 JWKS verification for Email OTP & Phone SMS OTP (`+91` E.164), spoofed `role`/`user_id` ignore, cross-user chat isolation, rejection of expired/tampered/wrong-`iss`/wrong-`aud`/`alg=none`/wrong-secret JWTs, HS256 existing-admin preservation, and spoofed `user_metadata.email_verified` hijack blocking |
 
 > **Honest Note on External Services & Live Cloud Verification:** Live Supabase PostgreSQL SQL/RLS execution (`backend/database/supabase_rls_and_indexes.sql`), live Render deployment, and live Vercel deployments cannot be verified from a local SQLite workspace without cloud credentials. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (health dialect, CORS headers, RBAC `401` gating) were verified directly against `backend/database/public_health.db`.
 
