@@ -29,12 +29,12 @@
   ].join("|"), "i");
 
   const SUGGESTIONS = [
-    "I have fever",
-    "I have headache and vomiting",
-    "What are the symptoms and warning signs of dengue?",
-    "Which doctor should I consult for joint pain?",
-    "Which medical tests may be considered for diabetes?",
-    "எனக்கு காய்ச்சல் மற்றும் தலைவலி 3 நாட்களாக உள்ளது",
+    "I have a fever.",
+    "Find hospitals near me.",
+    "Which doctor should I consult?",
+    "Explain my symptoms.",
+    "Health tips.",
+    "What medical test do I need?",
   ];
 
   let chat = null, busy = false, lastSentSig = "", lastSentAt = 0;
@@ -78,6 +78,38 @@
     return `<div class="sources"><strong style="display:block;margin-bottom:.35rem">Sources &amp; references:</strong><div style="display:flex;flex-wrap:wrap;gap:.35rem">${links}</div></div>`;
   }
 
+  function hospitalRowHtml(h) {
+    const isGov = h.facility_type === "government";
+    const addr = h.address ? esc(h.address) : "Address unavailable";
+    const phone = h.phone
+      ? `<a href="tel:${esc(h.phone)}">${esc(h.phone)}</a>`
+      : `<span class="muted">Phone unavailable</span>`;
+    const dist = h.distance_km !== undefined && h.distance_km !== null ? `${Number(h.distance_km).toFixed(1)} km` : "";
+    const emTag = h.emergency_capable === true
+      ? `<span class="badge red" style="font-size:.68rem">24x7 Emergency (verified)</span>`
+      : (h.emergency_capable === false ? `<span class="badge muted" style="font-size:.68rem">No emergency tag</span>` : "");
+    const spec = h.specialties ? `<div class="muted" style="font-size:.78rem">Specialties: ${esc(h.specialties)}</div>` : "";
+    const dir = h.directions_url
+      ? `<a class="btn btn-secondary btn-sm" style="padding:.24rem .55rem;font-size:.76rem" href="${esc(h.directions_url)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Directions</a>`
+      : "";
+    return `<div class="hosp-inline-row">
+      <div style="display:flex;justify-content:space-between;gap:.45rem;flex-wrap:wrap;align-items:center">
+        <strong>${esc(h.name)}</strong>
+        <span style="display:inline-flex;gap:.3rem;align-items:center;flex-wrap:wrap">
+          <span class="badge ${isGov ? "green" : "blue"}" style="font-size:.68rem">${isGov ? "Government" : "Private"}</span>
+          ${dist ? `<span class="badge muted" style="font-size:.68rem">${esc(dist)}</span>` : ""}
+          ${emTag}
+        </span>
+      </div>
+      <div class="muted" style="font-size:.8rem;margin-top:.15rem">${addr}</div>
+      ${spec}
+      <div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.3rem;font-size:.79rem">
+        <span><i class="fa-solid fa-phone" aria-hidden="true"></i> ${phone}</span>
+        ${dir}
+      </div>
+    </div>`;
+  }
+
   function clinicalCardsHtml(m) {
     const blocks = [];
     const sa = m.symptom_analysis;
@@ -94,17 +126,43 @@
       blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Symptom Summary</h4><div class="clinical-chips">${chips.join("")}</div></div>`);
     }
 
+    if (Array.isArray(m.expandable_sections) && m.expandable_sections.length) {
+      const accs = m.expandable_sections.map(sec => {
+        const body = Array.isArray(sec.items) && sec.items.length
+          ? `<ul class="expand-list">${sec.items.map(it => `<li>${esc(it)}</li>`).join("")}</ul>`
+          : `<p style="margin:.35rem 0 0">${esc(sec.content || "")}</p>`;
+        return `<details class="expand-card"><summary>${esc(sec.title || "Read more")}</summary>${body}</details>`;
+      }).join("");
+      const quickActs = `<div class="expand-actions">
+        <button type="button" class="quick-act-btn" data-quick-send="Which doctor should I consult?"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Find a doctor</button>
+        <button type="button" class="quick-act-btn" data-quick-send="Find hospitals near me."><i class="fa-solid fa-hospital" aria-hidden="true"></i> Nearby hospitals</button>
+      </div>`;
+      blocks.push(`<div class="expand-group">${accs}${quickActs}</div>`);
+    }
+
     if (Array.isArray(m.follow_up_questions) && m.follow_up_questions.length) {
       const qBtns = m.follow_up_questions.map(q =>
         `<button type="button" class="followup-btn" data-q="${esc(q)}"><i class="fa-solid fa-reply" aria-hidden="true"></i> ${esc(q)}</button>`
       ).join("");
-      blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-comments" aria-hidden="true"></i> Helpful Next Questions</h4><div style="display:flex;flex-wrap:wrap;gap:.4rem">${qBtns}</div></div>`);
+      const skipBtn = sa ? `<button type="button" class="skip-btn" data-act="skip-followup">Skip</button>` : "";
+      blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-comments" aria-hidden="true"></i> Next Question</h4><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center">${qBtns}${skipBtn}</div></div>`);
     }
 
     if (Array.isArray(m.possible_conditions) && m.possible_conditions.length) {
       const rows = m.possible_conditions.slice(0, 3).map(c => {
         const pct = Math.round((Number(c.score) || 0) * 100);
+        const basePct = c.base_relevance !== undefined ? Math.round((Number(c.base_relevance) || 0) * 100) : null;
         const urgCls = c.urgency_level === "urgent" ? "red" : c.urgency_level === "prompt" ? "amber" : "green";
+        const contribHtml = Array.isArray(c.symptom_contributions) && c.symptom_contributions.length
+          ? `<details class="explain-drawer"><summary>Why this ranked (Entropy Weights${basePct !== null ? ` · Base overlap: ${basePct}%` : ""})</summary>
+              <div class="contrib-list">${c.symptom_contributions.map(ct => {
+                const sym = ct.direction === "increases" ? "+" : (ct.direction === "decreases" ? "−" : "·");
+                const cls = ct.direction === "increases" ? "green" : (ct.direction === "decreases" ? "red" : "muted");
+                return `<span class="badge ${cls}" title="${esc(ct.explanation || "")}">${sym} ${esc(ct.label)} (w=${Number(ct.entropy_weight || 0).toFixed(2)}, ${esc(ct.specificity || "")})</span>`;
+              }).join(" ")}</div>
+              <div class="muted" style="font-size:.73rem;margin-top:.25rem">Distinctive symptoms carry higher information-entropy weights than common symptoms. Educational ranking only — not a diagnosis.</div>
+            </details>`
+          : "";
         return `<div class="clinical-item">
           <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
             <strong>${esc(c.name)}</strong>
@@ -115,6 +173,7 @@
             <strong style="color:var(--success)">Matched:</strong> ${esc((c.matching_symptoms || []).join(", ") || "—")}
             ${(c.missing_symptoms && c.missing_symptoms.length) ? ` · <strong style="color:var(--muted)">To check:</strong> ${esc(c.missing_symptoms.join(", "))}` : ""}
           </div>
+          ${contribHtml}
         </div>`;
       }).join("");
       blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Preliminary Possibilities (Not a Diagnosis)</h4>${rows}</div>`);
@@ -137,7 +196,39 @@
       blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-vials" aria-hidden="true"></i> Tests a Doctor May Consider</h4>${rows}</div>`);
     }
 
-    if (m.show_hospitals || m.emergency) {
+    if (m.request_location) {
+      blocks.push(`<div class="clinical-card" style="display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;background:var(--primary-soft);border-color:#BFDBFE">
+        <span><strong>Share location</strong> to list real nearby Government &amp; Private hospitals.</span>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" data-act="share-location" data-query="${esc(m.last_user_query || "Find hospitals near me.")}"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Share My Location</button>
+          <a class="btn btn-secondary btn-sm" href="hospitals.html">Enter City / PIN</a>
+        </div>
+      </div>`);
+    }
+
+    if (m.hospitals && (Array.isArray(m.hospitals.government_hospitals) || Array.isArray(m.hospitals.private_hospitals))) {
+      const govList = m.hospitals.government_hospitals || [];
+      const pvtList = m.hospitals.private_hospitals || [];
+      const ftype = m.hospitals.facility_filter || "all";
+      const srcNote = `Source: ${esc(m.hospitals.source || "OpenStreetMap")} · Radius: ${esc(m.hospitals.radius_km || 8)} km · Please verify availability by phone.`;
+      let hInner = "";
+      if (ftype === "all" || ftype === "government") {
+        hInner += `<div class="hosp-group-title"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Government Hospitals (${govList.length})</div>`;
+        hInner += govList.length ? govList.slice(0, 5).map(hospitalRowHtml).join("") : `<div class="muted" style="font-size:.82rem;padding:.35rem 0">No government hospitals listed in this map radius.</div>`;
+      }
+      if (ftype === "all" || ftype === "private") {
+        hInner += `<div class="hosp-group-title" style="margin-top:.55rem"><i class="fa-solid fa-hospital" aria-hidden="true"></i> Private Hospitals (${pvtList.length})</div>`;
+        hInner += pvtList.length ? pvtList.slice(0, 5).map(hospitalRowHtml).join("") : `<div class="muted" style="font-size:.82rem;padding:.35rem 0">No private hospitals listed in this map radius.</div>`;
+      }
+      blocks.push(`<div class="clinical-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.35rem">
+          <h4 style="margin:0"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Real Nearby Hospitals</h4>
+          <a class="btn btn-secondary btn-sm" style="padding:.22rem .55rem;font-size:.76rem" href="hospitals.html">Search another location</a>
+        </div>
+        ${hInner}
+        <div class="muted" style="font-size:.74rem;margin-top:.45rem">${srcNote}</div>
+      </div>`);
+    } else if ((m.show_hospitals || m.emergency) && !m.request_location) {
       blocks.push(`<div class="clinical-card" style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;background:${m.emergency ? "var(--error-soft)" : "var(--primary-soft)"};border-color:${m.emergency ? "var(--error-border)" : "#BFDBFE"}">
         <span><strong>${m.emergency ? "Immediate hospital care advised." : "Need in-person medical evaluation?"}</strong> Locate real nearby Government &amp; Private hospitals.</span>
         <a class="btn ${m.emergency ? "btn-danger" : "btn-primary"} btn-sm" href="hospitals.html"><i class="fa-solid fa-hospital" aria-hidden="true"></i> Find Nearby Hospitals</a>
@@ -155,6 +246,7 @@
       openai: "OpenAI",
       nlp: "Verified Local NLP",
       naive_bayes: "Entropy Naive Bayes",
+      hospitals: "Verified Hospital Map",
       safety: "Safety Alert",
     };
     return `<span class="badge muted" style="font-size:.7rem;padding:.08rem .45rem">${esc(labelMap[m.engine] || m.engine)}</span>`;
@@ -228,11 +320,11 @@
     scroller.scrollTop = scroller.scrollHeight;
   }
 
-  async function send(raw) {
+  async function send(raw, coords = null) {
     const text = (raw || "").trim();
     if (!text || busy) return;
 
-    const sig = `${chat.id}|${text}`;
+    const sig = `${chat.id}|${text}|${coords ? `${coords.lat},${coords.lon}` : ""}`;
     const now = Date.now();
     if (sig === lastSentSig && (now - lastSentAt) < 1500) return;
     lastSentSig = sig;
@@ -259,6 +351,10 @@
     let streamedText = "";
     let finalRes = null;
     const payload = { message: text, language: Lang.current, session_id: chat.id };
+    if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon)) {
+      payload.lat = coords.lat;
+      payload.lon = coords.lon;
+    }
 
     try {
       finalRes = await Api.chatStream(payload, {
@@ -309,6 +405,10 @@
         possible_conditions: Array.isArray(finalRes.possible_conditions) ? finalRes.possible_conditions : [],
         doctor_recommendations: Array.isArray(finalRes.doctor_recommendations) ? finalRes.doctor_recommendations : [],
         recommended_tests: Array.isArray(finalRes.recommended_tests) ? finalRes.recommended_tests : [],
+        expandable_sections: Array.isArray(finalRes.expandable_sections) ? finalRes.expandable_sections : [],
+        hospitals: finalRes.hospitals || null,
+        request_location: !!finalRes.request_location,
+        last_user_query: text,
         show_hospitals: !!finalRes.show_hospitals,
       };
       chat.messages.push(aiMsg);
@@ -362,11 +462,16 @@
   form.addEventListener("submit", e => { e.preventDefault(); Voice.stop(); send(input.value); });
 
   scroller.addEventListener("click", async e => {
+    const quickSend = e.target.closest("[data-quick-send]");
+    if (quickSend) {
+      send(quickSend.dataset.quickSend);
+      return;
+    }
     const sug = e.target.closest("[data-q]");
     if (sug) {
       if (sug.classList.contains("followup-btn")) {
         input.value = "";
-        toast("Reply to this question in the box below.", "info");
+        toast("Reply to this question in the box below (or tap Skip).", "info");
         input.focus();
       } else {
         send(sug.dataset.q);
@@ -375,6 +480,32 @@
     }
     const btn = e.target.closest("[data-act]"); if (!btn) return;
     const row = btn.closest(".msg");
+    if (btn.dataset.act === "skip-followup") {
+      send("skip");
+      return;
+    }
+    if (btn.dataset.act === "share-location") {
+      if (!navigator.geolocation) {
+        toast("Location access is not supported in this browser. Type your city or PIN code instead.", "error");
+        return;
+      }
+      const q = btn.dataset.query || "Find hospitals near me.";
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Locating…';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          send(q, { lat: pos.coords.latitude, lon: pos.coords.longitude });
+        },
+        () => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Share My Location';
+          toast("Location permission denied. Type a city or PIN code (e.g. 'hospitals in Coimbatore').", "info");
+          input.focus();
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+      return;
+    }
     if (btn.dataset.act === "retry") {
       const errEl = btn.closest("#errorRow");
       const t = errEl.dataset.text;

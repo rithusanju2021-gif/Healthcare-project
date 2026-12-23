@@ -55,3 +55,11 @@ def health_check():
         ),
         http_status,
     )
+
+
+@health_bp.get("/api/architecture/modules")
+def architecture_modules():
+    """Return live metadata for the 7 independent research-paper architecture modules."""
+    from app.modules import get_architecture_overview
+
+    return jsonify(get_architecture_overview())

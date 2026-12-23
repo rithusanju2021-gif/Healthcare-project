@@ -27,12 +27,12 @@ SYMPTOM_LEXICON: dict[str, dict[str, Any]] = {
         "terms": [
             "fever", "high fever", "fevr", "fvr", "temperature", "pyrexia", "burning up", "hot body",
             "காய்ச்சல்", "காச்சல்", "kaichal", "kaaichal", "jwaram", "kaichal irukku",
-            "बुखार", "तेज़ बुखार", "bukhar", "bukhaar", "taap",
-            "జ్వరం", "jwaram", "jwara",
-            "പനി", "pani",
-            "ಜ್ವರ", "jwara",
-            "জ্বর", "jor", "jwar",
-            "ताप", "taap",
+            "बुखार", "तेज़ बुखार", "bukhar", "bukhaar", "bukhar hai", "taap",
+            "జ్వరం", "jwaram", "jwara", "jwaram undi",
+            "പനി", "pani", "pani undu",
+            "ಜ್ವರ", "jwara", "jwara ide",
+            "জ্বর", "jor", "jwar", "jor ache",
+            "ताप", "taap", "taap aahe",
         ],
     },
     "headache": {
@@ -40,9 +40,9 @@ SYMPTOM_LEXICON: dict[str, dict[str, Any]] = {
         "category": "Neurological / General",
         "terms": [
             "headache", "head ache", "head pain", "headachee", "hedache", "migraine",
-            "தலைவலி", "தலை வலி", "thalaivali", "thalai vali",
-            "सिरदर्द", "सर दर्द", "sirdard", "sar dard", "sir dard",
-            "తలనొప్పి", "talanoppi", "thalanaoppi", "thalanoppi",
+            "தலைவலி", "தலை வலி", "thalaivali", "thalai vali", "thala vali", "thalavali",
+            "सिरदर्द", "सर दर्द", "sirdard", "sar dard", "sir dard", "sar me dard", "sir me dard",
+            "తలనొప్పి", "talanoppi", "thalanaoppi", "thalanoppi", "tala noppi",
             "തലവേദന", "thalavedana",
             "ತಲೆನೋವು", "talenovu", "thalenovu",
             "মাথা ব্যথা", "matha betha",
@@ -208,9 +208,9 @@ SYMPTOM_LEXICON: dict[str, dict[str, Any]] = {
         "label": "Stomach / abdominal pain",
         "category": "Digestive",
         "terms": [
-            "stomach pain", "abdominal pain", "tummy ache", "belly pain", "cramps", "gastric", "acidity",
-            "வயிற்று வலி", "வயிறு வலி", "vayiru vali",
-            "पेट दर्द", "पेट में दर्द", "pet dard",
+            "stomach pain", "stomach ache", "abdominal pain", "tummy ache", "tummy pain", "belly pain", "belly ache", "cramps", "gastric", "acidity",
+            "வயிற்று வலி", "வயிறு வலி", "vayiru vali", "vayitru vali",
+            "पेट दर्द", "पेट में दर्द", "pet dard", "pet me dard",
             "కడుపు నొప్పి", "kadupu noppi",
             "വയറുവേദന", "വയർ വേദന", "vayaru vedana",
             "ಹೊಟ್ಟೆ ನೋವು", "hotte novu",
@@ -574,33 +574,16 @@ CONDITION_PROFILES: dict[str, dict[str, Any]] = {
     },
 }
 
-# Precompute Shannon entropy weights w_s = 1 - H(D|s)/log2(|D|) across conditions
+from app.modules.adaptive_response import adaptive_response_module
+from app.modules.probabilistic_scoring import probabilistic_scorer
+from app.modules.semantic_interpretation import semantic_interpreter
+
+# Precomputed Shannon entropy weights (delegated to Module 4: Probabilistic Scoring)
 def _compute_entropy_weights() -> dict[str, float]:
-    cond_ids = list(CONDITION_PROFILES.keys())
-    n_cond = len(cond_ids)
-    max_h = math.log2(n_cond) if n_cond > 1 else 1.0
-    weights: dict[str, float] = {}
-    alpha = 0.08  # Laplace/Lidstone smoothing
-    for sid in SYMPTOM_LEXICON:
-        probs = []
-        for cid in cond_ids:
-            p = float(CONDITION_PROFILES[cid]["symptoms"].get(sid, 0.03))
-            probs.append(max(alpha / 10, min(1.0 - alpha / 10, p)))
-        total_p = sum(probs)
-        if total_p <= 0:
-            weights[sid] = 0.2
-            continue
-        entropy = 0.0
-        for p in probs:
-            q = p / total_p
-            if q > 0:
-                entropy -= q * math.log2(q)
-        info_gain = max(0.0, 1.0 - (entropy / max_h))
-        weights[sid] = round(max(0.20, min(1.0, 0.20 + 0.80 * info_gain)), 4)
-    return weights
+    return dict(probabilistic_scorer.entropy_weights)
 
 
-ENTROPY_WEIGHTS = _compute_entropy_weights()
+ENTROPY_WEIGHTS = probabilistic_scorer.entropy_weights
 
 # =============================================================================
 # 3. Diagnostic Test Knowledge Base (for discussion with doctor — NOT prescriptions)
@@ -735,7 +718,7 @@ TEST_CATALOG: dict[str, dict[str, Any]] = {
 }
 
 # =============================================================================
-# 4. Specialist Mapping Table (zero fabricated doctors/ratings/prices)
+# 4. Complete 15-Specialty Directory (zero fabricated doctors/ratings/prices)
 # =============================================================================
 SPECIALIST_DIRECTORY: list[tuple[set[str], str, str]] = [
     ({"high_bp_history"}, "Cardiologist", "Helps evaluate persistent high blood pressure and heart health risk."),
@@ -744,9 +727,117 @@ SPECIALIST_DIRECTORY: list[tuple[set[str], str, str]] = [
     ({"joint_pain"}, "Orthopaedic Specialist", "Evaluates persistent joint pain, swelling, stiffness, or mobility problems."),
     ({"headache", "blurred_vision_dizziness"}, "Neurologist", "Assesses recurring severe headaches, migraines, dizziness, or nerve symptoms."),
     ({"watery_diarrhea", "stomach_pain", "nausea_vomiting", "constipation"}, "Gastroenterologist", "Evaluates persistent digestive complaints, diarrhoea, vomiting, or abdominal pain."),
-    ({"neck_weight_fatigue", "thirst_frequent_urine"}, "Endocrinologist", "Specializes in diabetes, blood sugar regulation, and thyroid conditions."),
+    ({"neck_weight_fatigue", "thirst_frequent_urine"}, "Endocrinologist / Diabetologist", "Specializes in diabetes, blood sugar regulation, and thyroid conditions."),
     ({"stress_anxiety"}, "Psychiatrist", "Provides confidential evaluation and care for persistent stress, anxiety, or low mood."),
 ]
+
+SPECIALIST_INFO: dict[str, dict[str, Any]] = {
+    "general physician": {
+        "specialist": "General Physician",
+        "handles": "fever, infections, flu, cough, weakness, routine check-ups, and initial evaluation",
+        "why": "Ideal first point of care for fever, common infections, and coordinating any tests or specialist referrals.",
+        "when_to_consult": "For persistent fever (>2–3 days), general illness, or when unsure which specialist to see.",
+        "keywords": ("general physician", "physician", "gp", "family doctor", "fever", "infection", "cold", "flu", "weakness", "body pain", "tired"),
+    },
+    "cardiologist": {
+        "specialist": "Cardiologist",
+        "handles": "heart rhythm issues, chest discomfort, high blood pressure, coronary artery disease, and heart health",
+        "why": "Cardiologists specialize in diagnosing and managing conditions of the heart and blood vessels.",
+        "when_to_consult": "For persistent high blood pressure, palpitations, or non-emergency heart risk checks. (For active chest pain or breathlessness, call 112/108 immediately.)",
+        "keywords": ("cardiologist", "cardiology", "heart", "cardiac", "blood pressure", "high bp", "palpitation", "cholesterol"),
+    },
+    "dermatologist": {
+        "specialist": "Dermatologist",
+        "handles": "skin rashes, acne, eczema, fungal infections, itching, hair fall, and nail problems",
+        "why": "Dermatologists specialize in skin, hair, and nail conditions.",
+        "when_to_consult": "When a rash, itching, mole change, acne, or skin infection persists or spreads.",
+        "keywords": ("dermatologist", "dermatology", "skin", "rash", "acne", "pimple", "eczema", "itching", "fungal", "dandruff", "hair fall", "allergy skin"),
+    },
+    "ophthalmologist": {
+        "specialist": "Ophthalmologist",
+        "handles": "vision changes, red or painful eyes, cataracts, glaucoma, eye infections, and eye injuries",
+        "why": "Ophthalmologists are medical doctors who evaluate and treat eye and vision diseases.",
+        "when_to_consult": "For persistent eye redness, discharge, strain, blurred vision, or eye pain.",
+        "keywords": ("ophthalmologist", "ophthalmology", "eye", "eyes", "vision", "blurred", "cataract", "pink eye", "conjunctivitis", "glaucoma"),
+    },
+    "orthopedic": {
+        "specialist": "Orthopaedic Specialist",
+        "handles": "bone fractures, joint pain, knee/back/neck pain, arthritis, ligament injuries, and spine problems",
+        "why": "Orthopaedic doctors focus on bones, joints, muscles, ligaments, and movement.",
+        "when_to_consult": "For persistent joint swelling, back pain, sports injuries, stiffness, or fractures.",
+        "keywords": ("orthopedic", "orthopaedic", "ortho", "bone", "bones", "joint", "joints", "knee", "back pain", "spine", "fracture", "arthritis", "shoulder"),
+    },
+    "neurologist": {
+        "specialist": "Neurologist",
+        "handles": "migraines, seizures, nerve numbness/tingling, tremors, stroke recovery, dizziness, and memory disorders",
+        "why": "Neurologists specialize in disorders of the brain, spinal cord, and nervous system.",
+        "when_to_consult": "For recurring severe headaches, seizures, numbness, weakness, tremors, or nerve pain. (For sudden stroke signs, call 112/108 immediately.)",
+        "keywords": ("neurologist", "neurology", "brain", "nerve", "nerves", "migraine", "seizure", "numbness", "tingling", "tremor", "stroke", "epilepsy", "memory"),
+    },
+    "gastroenterologist": {
+        "specialist": "Gastroenterologist",
+        "handles": "stomach pain, acidity, ulcers, liver issues, persistent diarrhoea/constipation, and digestive conditions",
+        "why": "Gastroenterologists specialize in the digestive tract (stomach, intestines, liver, pancreas).",
+        "when_to_consult": "For persistent abdominal pain, chronic acidity, ongoing loose motions, or jaundice.",
+        "keywords": ("gastroenterologist", "gastro", "stomach", "digestive", "digestion", "acidity", "ulcer", "liver", "constipation", "diarrhea", "diarrhoea", "abdomen", "gastric"),
+    },
+    "nephrologist": {
+        "specialist": "Nephrologist",
+        "handles": "chronic kidney disease, abnormal creatinine, protein in urine, kidney swelling, and recurring kidney issues",
+        "why": "Nephrologists specialize in kidney function, fluid/electrolyte balance, and kidney-related hypertension.",
+        "when_to_consult": "For swollen ankles/face, foamy urine, abnormal kidney lab results, or kidney disease.",
+        "keywords": ("nephrologist", "nephrology", "kidney", "kidneys", "renal", "creatinine", "dialysis", "protein in urine"),
+    },
+    "ent": {
+        "specialist": "ENT Specialist",
+        "handles": "ear pain or infection, sinusitis, blocked nose, sore throat, tonsils, voice issues, and hearing loss",
+        "why": "ENT (Otolaryngology) specialists treat ear, nose, throat, and sinus conditions.",
+        "when_to_consult": "For recurring ear infections, hearing trouble, sinus pressure, persistent hoarseness, or tonsillitis.",
+        "keywords": ("ent", "ear", "nose", "throat", "sinus", "sinusitis", "tonsil", "tonsils", "hearing", "ringing in ear", "vertigo"),
+    },
+    "psychiatrist": {
+        "specialist": "Psychiatrist",
+        "handles": "depression, anxiety, panic attacks, insomnia, bipolar disorder, and other mental health conditions",
+        "why": "Psychiatrists are medical doctors who provide confidential diagnosis, therapy guidance, and medication management for mental health.",
+        "when_to_consult": "When stress, low mood, worry, or sleep disruption persists for weeks or affects daily life.",
+        "keywords": ("psychiatrist", "psychiatry", "mental health", "anxiety", "depression", "panic", "stress", "insomnia", "mood"),
+    },
+    "dentist": {
+        "specialist": "Dentist",
+        "handles": "toothache, cavities, bleeding gums, dental infections, jaw pain, and oral hygiene",
+        "why": "Dentists specialize in preventing and treating conditions of the teeth, gums, and mouth.",
+        "when_to_consult": "For tooth pain, gum swelling/bleeding, tooth sensitivity, or routine dental check-ups.",
+        "keywords": ("dentist", "dental", "tooth", "teeth", "toothache", "gum", "gums", "cavity", "mouth ulcer", "wisdom tooth"),
+    },
+    "pediatrician": {
+        "specialist": "Pediatrician",
+        "handles": "infant and child fevers, growth/nutrition checks, childhood vaccinations, rashes, and infections",
+        "why": "Pediatricians specialize in the health, development, and age-appropriate care of infants, children, and teenagers.",
+        "when_to_consult": "For any child fever, rash, feeding concern, cough, diarrhoea, or vaccination schedule.",
+        "keywords": ("pediatrician", "paediatrician", "child", "baby", "infant", "kid", "toddler", "newborn", "children"),
+    },
+    "gynecologist": {
+        "specialist": "Gynecologist",
+        "handles": "menstrual problems, pregnancy care, PCOS, pelvic pain, menopause, and women's reproductive health",
+        "why": "Gynecologists/Obstetricians specialize in women's reproductive health and pregnancy care.",
+        "when_to_consult": "For irregular or painful periods, pregnancy evaluation, pelvic discomfort, or reproductive health checks.",
+        "keywords": ("gynecologist", "gynaecologist", "obstetrician", "women", "period", "periods", "menstrual", "pregnancy", "pregnant", "pcos", "pelvic"),
+    },
+    "oncologist": {
+        "specialist": "Oncologist",
+        "handles": "cancer screening follow-up, biopsy-confirmed malignancies, tumours, and specialized cancer care",
+        "why": "Oncologists specialize in evaluating and treating cancer after diagnostic imaging or biopsy.",
+        "when_to_consult": "After abnormal cancer-screening tests, unexplained persistent lumps, or specialist referral.",
+        "keywords": ("oncologist", "oncology", "cancer", "tumor", "tumour", "biopsy", "chemotherapy", "malignancy"),
+    },
+    "endocrinologist": {
+        "specialist": "Endocrinologist / Diabetologist",
+        "handles": "diabetes, blood sugar management, thyroid disorders, hormonal imbalances, and metabolic health",
+        "why": "Endocrinologists/Diabetologists specialize in hormones, insulin, blood sugar, and thyroid glands.",
+        "when_to_consult": "For high blood sugar, HbA1c concerns, thyroid changes, or hormonal symptoms.",
+        "keywords": ("endocrinologist", "diabetologist", "diabetes", "sugar", "thyroid", "hormone", "hormonal", "insulin", "pcos hormone"),
+    },
+}
 
 # Localized progressive follow-up prompts (at most 1-2 asked per turn)
 FOLLOWUP_QUESTIONS: dict[str, dict[str, str]] = {
@@ -919,50 +1010,12 @@ def _is_term_present(text: str, term: str) -> tuple[bool, int, int]:
 
 
 def extract_symptoms(text: str) -> tuple[list[str], list[str]]:
-    """Extract (present_symptom_ids, negated_symptom_ids) with fuzzy typo fallback."""
-    cleaned = (text or "").strip()
-    lowered = cleaned.lower()
-    present: list[str] = []
-    negated: list[str] = []
-
-    for sid, meta in SYMPTOM_LEXICON.items():
-        matched_neg = False
-        matched_pos = False
-        for term in meta["terms"]:
-            found, start, end = _is_term_present(lowered, term)
-            if not found:
-                continue
-            before = lowered[max(0, start - 32):start]
-            after = lowered[end:end + 22]
-            if _NEG_BEFORE_RE.search(before) or _NEG_AFTER_RE.search(after):
-                matched_neg = True
-            else:
-                matched_pos = True
-                break
-        if matched_pos:
-            present.append(sid)
-        elif matched_neg:
-            negated.append(sid)
-
-    # Fuzzy typo pass for Latin words >= 5 chars not already caught
-    if _LATIN_SYMPTOM_TOKENS:
-        vocab = list(_LATIN_SYMPTOM_TOKENS.keys())
-        for m in re.finditer(r"\b[a-z]{5,}\b", lowered):
-            word = m.group(0)
-            if word in _LATIN_SYMPTOM_TOKENS:
-                continue
-            close = difflib.get_close_matches(word, vocab, n=1, cutoff=0.84)
-            if close:
-                sid = _LATIN_SYMPTOM_TOKENS[close[0]]
-                if sid not in present and sid not in negated:
-                    before = lowered[max(0, m.start() - 32):m.start()]
-                    after = lowered[m.end():m.end() + 22]
-                    if _NEG_BEFORE_RE.search(before) or _NEG_AFTER_RE.search(after):
-                        negated.append(sid)
-                    else:
-                        present.append(sid)
-
-    return present, negated
+    """Extract (present_symptom_ids, negated_symptom_ids) via Module 2 (Semantic Interpretation)."""
+    interp = semantic_interpreter.interpret(text)
+    return (
+        [s.symptom_id for s in interp.present_symptoms],
+        [s.symptom_id for s in interp.negated_symptoms],
+    )
 
 
 def extract_metadata(text: str) -> dict[str, Any]:
@@ -978,6 +1031,17 @@ def extract_metadata(text: str) -> dict[str, Any]:
         "risk_factors": [],
     }
 
+    # Indian word-number duration phrases (Tanglish / Hinglish / Tenglish / Manglish / Kanglish / English)
+    word_dur_map = [
+        (r"\b(one day|a day|today|since morning|yesterday|from yesterday|since yesterday|aaj|kal|netru|inniku|oru naal|ek din|oka roju|ondu dina|oru divasam)\b", 1, "1 day"),
+        (r"\b(two days|couple of days|do din|rendu naala|rendu naal|rendu rojulu|eradu dina|randu divasam)\b", 2, "2 days"),
+        (r"\b(three days|teen din|moonu naala|moonu naal|moodu rojulu|mooru dina|moonu divasam)\b", 3, "3 days"),
+        (r"\b(four days|chaar din|char din|naalu naala|naalu naal)\b", 4, "4 days"),
+        (r"\b(five days|paanch din|panch din|anju naala|anju naal)\b", 5, "5 days"),
+        (r"\b(one week|a week|oru vaaram|ek hafta|oka vaaram|ondu vaara)\b", 7, "1 week"),
+        (r"\b(two weeks|rendu vaaram|do hafte)\b", 14, "2 weeks"),
+    ]
+
     # Duration (English + Romanized Indic + native day/week markers)
     dur_m = re.search(
         r"(\d+)\s*(day|days|naal|naala|din|dino|rojulu|roju|dina|divas|divasam|week|weeks|vaaram|hafta|month|months)\b|"
@@ -990,9 +1054,12 @@ def extract_metadata(text: str) -> dict[str, Any]:
         mult = 30 if unit in {"month", "months"} else (7 if unit in {"week", "weeks", "vaaram", "hafta"} else 1)
         out["duration_days"] = min(3650, num * mult)
         out["duration_text"] = dur_m.group(0).strip()
-    elif re.search(r"\b(today|since morning|yesterday|aaj|kal|netru|inniku)\b", low):
-        out["duration_days"] = 1
-        out["duration_text"] = "1 day (recent onset)"
+    else:
+        for pat, days_val, label in word_dur_map:
+            if re.search(pat, low):
+                out["duration_days"] = days_val
+                out["duration_text"] = label
+                break
 
     # Measured body temperature
     temp_m = re.search(r"\b(9[6-9]|10[0-8])(?:\.\d)?\s*°?\s*(f|fahrenheit)?\b|\b(3[5-9]|4[0-2])(?:\.\d)?\s*°?\s*(c|celsius)\b", low)
@@ -1041,6 +1108,18 @@ def extract_metadata(text: str) -> dict[str, Any]:
         if re.search(pat, low):
             out["risk_factors"].append(label)
 
+    # Optional allergies & current medications (stored safely as prefixed entries in medical_history)
+    allergy_m = re.search(r"\ballergic to ([a-z0-9 ,\-]{2,40})|\ballergy[:\s]+([a-z0-9 ,\-]{2,40})", low)
+    if allergy_m:
+        val = (allergy_m.group(1) or allergy_m.group(2) or "").strip(" .,;:")
+        if val and val not in {"none", "no"}:
+            out["medical_history"].append(f"allergy: {val[:36]}")
+    med_m = re.search(r"\b(?:taking|on medication|current medicine|medicines?)[:\s]+([a-z0-9 ,\-]{2,40})", low)
+    if med_m:
+        val = (med_m.group(1) or "").strip(" .,;:")
+        if val and not re.search(r"\b(what|which|should|for)\b", val):
+            out["medical_history"].append(f"medication: {val[:36]}")
+
     return out
 
 
@@ -1051,103 +1130,14 @@ def score_conditions_naive_bayes(
     age_group: str = "unspecified",
     severity: str = "unspecified",
 ) -> list[dict[str, Any]]:
-    """Entropy-weighted Naive Bayes disease scorer with Laplace/Lidstone smoothing.
-
-    log P(d | S+, S-) ∝ log P(d)
-        + Σ_{s ∈ S+} w_s * log P(s | d)
-        + Σ_{s ∈ S-} w_s * log (1 - P(s | d))
-    where w_s = 0.20 + 0.80 * (1 - H(D | s) / log2(|D|)) is the normalized
-    information-gain weight for symptom s.
-    """
-    if not present_symptoms:
-        return []
-
-    present_set = set(present_symptoms)
-    negated_set = set(negated_symptoms) - present_set
-    alpha = 0.08  # Laplace/Lidstone smoothing parameter
-    raw_scores: dict[str, float] = {}
-    match_details: dict[str, tuple[list[str], list[str]]] = {}
-
-    for slug, prof in CONDITION_PROFILES.items():
-        log_p = math.log(max(1e-6, float(prof["prior"])))
-        sym_map: dict[str, float] = prof["symptoms"]
-        matched: list[str] = []
-        missing: list[str] = []
-
-        for sid in present_set:
-            w_s = ENTROPY_WEIGHTS.get(sid, 0.5)
-            p_sd = float(sym_map.get(sid, 0.03))
-            # Lidstone smoothing toward uniform binary likelihood
-            p_smooth = (p_sd + alpha) / (1.0 + 2.0 * alpha)
-            log_p += w_s * math.log(p_smooth)
-            if sid in sym_map and p_sd >= 0.30:
-                matched.append(SYMPTOM_LEXICON[sid]["label"])
-
-        for sid in negated_set:
-            w_s = ENTROPY_WEIGHTS.get(sid, 0.5)
-            p_sd = float(sym_map.get(sid, 0.03))
-            p_smooth = (p_sd + alpha) / (1.0 + 2.0 * alpha)
-            # Ruling out a cardinal symptom (e.g. fever in dengue/malaria/typhoid) is strong negative evidence
-            neg_w = max(w_s, 0.78) * 1.35 if p_sd >= 0.85 else w_s
-            log_p += neg_w * math.log(max(1e-4, 1.0 - p_smooth))
-
-        # Subtle duration prior adjustment (clinical epidemiology awareness)
-        if duration_days is not None:
-            if slug == "tuberculosis" and duration_days >= 14:
-                log_p += 1.2
-            elif slug == "typhoid" and 5 <= duration_days <= 21:
-                log_p += 0.45
-            elif slug == "dengue" and 2 <= duration_days <= 7:
-                log_p += 0.30
-            elif slug == "common_cold" and duration_days >= 14:
-                log_p -= 0.70
-
-        if not matched:
-            continue
-
-        # Identify high-value symptoms of this condition not yet discussed
-        for cand_sid, p_val in sorted(sym_map.items(), key=lambda kv: -kv[1]):
-            if p_val >= 0.45 and cand_sid not in present_set and cand_sid not in negated_set:
-                missing.append(SYMPTOM_LEXICON[cand_sid]["label"])
-            if len(missing) >= 3:
-                break
-
-        raw_scores[slug] = log_p
-        match_details[slug] = (matched, missing)
-
-    if not raw_scores:
-        return []
-
-    # Numerically stable softmax normalization over matched candidate conditions
-    max_log = max(raw_scores.values())
-    exps = {k: math.exp(v - max_log) for k, v in raw_scores.items()}
-    total_exp = sum(exps.values()) or 1.0
-
-    ranked = sorted(raw_scores.keys(), key=lambda k: -exps[k])[:4]
-    results: list[dict[str, Any]] = []
-    for slug in ranked:
-        prof = CONDITION_PROFILES[slug]
-        matched, missing = match_details[slug]
-        urgency = prof["urgency"]
-        if severity == "severe" or age_group in {"infant", "pregnant", "elderly"}:
-            if urgency == "routine":
-                urgency = "prompt"
-            elif urgency == "prompt" and (severity == "severe" or age_group == "infant"):
-                urgency = "urgent"
-        if duration_days is not None and duration_days >= 3 and slug in {"dengue", "malaria", "typhoid"}:
-            urgency = "prompt" if urgency == "routine" else urgency
-        results.append(
-            {
-                "slug": slug,
-                "name": prof["name"],
-                "score": round(exps[slug] / total_exp, 3),
-                "matching_symptoms": matched,
-                "missing_symptoms": missing,
-                "rationale": prof["rationale"],
-                "urgency_level": urgency,
-            }
-        )
-    return results
+    """Delegate explainable Entropy-Weighted Naive Bayes scoring to Module 4."""
+    return probabilistic_scorer.score_conditions(
+        present_symptoms=present_symptoms,
+        negated_symptoms=negated_symptoms,
+        duration_days=duration_days,
+        age_group=age_group,
+        severity=severity,
+    )
 
 
 def recommend_specialists(
@@ -1255,52 +1245,200 @@ def recommend_tests(
     return [TEST_CATALOG[k] for k in selected[:4] if k in TEST_CATALOG]
 
 
+def is_skip_message(text: str) -> bool:
+    """Return True if the user wants to skip the current follow-up question."""
+    return bool(
+        re.fullmatch(
+            r"\s*(skip|pass|next|next question|skip this|dont know|don'?t know|not sure|idk|no idea)[\s.!?,]*",
+            text or "",
+            re.IGNORECASE,
+        )
+    )
+
+
+def answer_specialist_question(text: str, language: str = "en") -> dict[str, Any] | None:
+    """Answer specialist comparison & 'which doctor?' queries across all 15 specialties without fake doctors."""
+    low = (text or "").lower()
+    is_compare = bool(re.search(r"\b(difference between|compare|vs\.?|versus|better.*or)\b", low))
+    is_doc_q = bool(
+        re.search(
+            r"\b(which doctor|what doctor|best doctor|type of doctor|specialist|who should i consult|"
+            r"whom to consult|doctor for|doctor should i see|recommend a doctor)\b",
+            low,
+        )
+    )
+    if not is_compare and not is_doc_q:
+        return None
+
+    matched_specs: list[dict[str, Any]] = []
+    for key, info in SPECIALIST_INFO.items():
+        for kw in info["keywords"]:
+            if re.search(r"\b" + re.escape(kw) + r"\b", low):
+                if info not in matched_specs:
+                    matched_specs.append(info)
+                break
+
+    # 1. Comparison query (e.g., "What is the difference between a cardiologist and neurologist?")
+    if is_compare and len(matched_specs) >= 2:
+        a, b = matched_specs[0], matched_specs[1]
+        short_reply = (
+            f"A **{a['specialist']}** focuses on {a['handles'].split(',')[0]} and related conditions, "
+            f"while a **{b['specialist']}** focuses on {b['handles'].split(',')[0]} and related concerns."
+        )
+        return {
+            "reply": short_reply,
+            "doctor_recommendations": [
+                {"specialist": a["specialist"], "reason": a["why"], "when_to_consult": a["when_to_consult"], "urgency_level": "routine"},
+                {"specialist": b["specialist"], "reason": b["why"], "when_to_consult": b["when_to_consult"], "urgency_level": "routine"},
+            ],
+            "expandable_sections": [
+                {"title": f"{a['specialist']} — What they handle", "content": f"{a['why']} Common areas: {a['handles']}. When to visit: {a['when_to_consult']}"},
+                {"title": f"{b['specialist']} — What they handle", "content": f"{b['why']} Common areas: {b['handles']}. When to visit: {b['when_to_consult']}"},
+            ],
+            "follow_up_questions": [],
+            "show_hospitals": False,
+        }
+
+    # 2. Specific symptom/area doctor query (e.g., "Which doctor is best for skin problems?")
+    if matched_specs:
+        top = matched_specs[0]
+        reply = (
+            f"For this concern, a **{top['specialist']}** is usually the right specialist to consult. "
+            f"They focus on {top['handles']}."
+        )
+        recs = [
+            {"specialist": s["specialist"], "reason": s["why"], "when_to_consult": s["when_to_consult"], "urgency_level": "routine"}
+            for s in matched_specs[:2]
+        ]
+        return {
+            "reply": reply,
+            "doctor_recommendations": recs,
+            "expandable_sections": [
+                {"title": "When to visit this specialist", "content": top["when_to_consult"]},
+                {"title": "Note about doctor availability", "content": "I do not invent doctor names, ratings, or consultation fees. You can search nearby real Government and Private hospitals to confirm available specialists directly."},
+            ],
+            "follow_up_questions": ["Would you like me to help find nearby hospitals offering this specialty?"],
+            "show_hospitals": True,
+        }
+
+    # 3. Generic "Which doctor should I consult?"
+    return {
+        "reply": (
+            "The right specialist depends on your main symptom — for most fevers or general concerns, "
+            "a **General Physician** is the best starting point. Tell me what symptom you're having and I can suggest the most relevant specialist."
+        ),
+        "doctor_recommendations": [
+            {"specialist": "General Physician", "reason": SPECIALIST_INFO["general physician"]["why"], "when_to_consult": SPECIALIST_INFO["general physician"]["when_to_consult"], "urgency_level": "routine"},
+        ],
+        "expandable_sections": [
+            {
+                "title": "Common specialists guide (15 specialties)",
+                "items": [
+                    f"{info['specialist']} — {info['handles'].split(',')[0]}"
+                    for info in SPECIALIST_INFO.values()
+                ],
+            }
+        ],
+        "follow_up_questions": ["What main symptom or health concern are you asking about?"],
+        "show_hospitals": False,
+    }
+
+
+def answer_test_question(text: str, language: str = "en") -> dict[str, Any] | None:
+    """Answer diagnostic test & screening questions (e.g., diabetes screening) for doctor discussion."""
+    low = (text or "").lower()
+    if not re.search(r"\b(which test|what test|what tests|medical test|lab test|blood test|screening|tests are recommended|test do i need|tests for)\b", low):
+        return None
+
+    topic_map = [
+        (
+            r"\b(diabetes|diabetic|blood sugar|sugar|glucose)\b",
+            ["fbs", "hba1c", "ppbs"],
+            "For **diabetes screening**, doctors commonly consider **Fasting Blood Glucose (FBS)**, **HbA1c**, and sometimes **Postprandial Blood Glucose (PPBG)**.",
+            "These are standard screening tests to discuss with a doctor or Endocrinologist / Diabetologist — they should be interpreted clinically rather than self-ordered.",
+        ),
+        (
+            r"\b(thyroid|tsh|goitre|goiter)\b",
+            ["tsh", "free_t4"],
+            "For **thyroid screening**, a doctor typically starts with a **TSH** blood test and may add **Free T4** if indicated.",
+            "Talk with a General Physician or Endocrinologist to decide whether thyroid testing fits your symptoms.",
+        ),
+        (
+            r"\b(fever|dengue|malaria|typhoid)\b",
+            ["cbc", "dengue_ns1", "malaria_rdt", "typhoid_test"],
+            "For **persistent fever**, doctors often start with a **Complete Blood Count (CBC)** and may consider **Dengue**, **Malaria**, or **Typhoid** tests depending on your symptoms and duration.",
+            "Exact test selection depends on how many days you have had fever and a doctor's clinical exam.",
+        ),
+        (
+            r"\b(heart|cardiac|bp|blood pressure|hypertension)\b",
+            ["bp_check", "ecg"],
+            "For **heart health or high blood pressure checks**, doctors commonly use **repeated blood pressure monitoring** and, when indicated, an **ECG**.",
+            "If you have active chest pain or breathlessness, seek emergency care immediately (112 / 108) instead of waiting for routine tests.",
+        ),
+        (
+            r"\b(tb|tuberculosis|cough)\b",
+            ["chest_xray", "sputum_tb"],
+            "For a **cough lasting over 2 weeks**, doctors may evaluate with a **Chest X-Ray** and **Sputum AFB / CBNAAT** test under India's TB screening programme.",
+            "Early evaluation at a clinic or Government TB Centre helps start safe care promptly.",
+        ),
+        (
+            r"\b(urine|uti|burning urination)\b",
+            ["urine_rm"],
+            "For **burning urination or suspected UTI**, doctors commonly check a **Urine Routine & Microscopy (R/M)** test.",
+            "A clinician can confirm whether further urine culture testing is needed.",
+        ),
+    ]
+
+    for pat, keys, short_reply, note in topic_map:
+        if re.search(pat, low):
+            tests = [TEST_CATALOG[k] for k in keys if k in TEST_CATALOG]
+            return {
+                "reply": f"{short_reply} {note}",
+                "recommended_tests": tests,
+                "expandable_sections": [
+                    {
+                        "title": "What each test checks",
+                        "items": [f"{t['test_name']}: {t['what_it_checks']}" for t in tests],
+                    }
+                ],
+                "follow_up_questions": ["Are you experiencing any symptoms right now, or asking for a routine check-up?"],
+            }
+
+    return {
+        "reply": (
+            "The right medical test depends on your symptoms, age, and medical history. "
+            "Which symptom or health condition (for example, fever, diabetes, thyroid, or heart health) would you like to know tests for?"
+        ),
+        "recommended_tests": [],
+        "expandable_sections": [
+            {
+                "title": "Common screening examples",
+                "items": [
+                    "Diabetes screening: Fasting Blood Glucose (FBS), HbA1c, PPBG",
+                    "Persistent fever: CBC, plus dengue/malaria/typhoid tests as indicated",
+                    "Thyroid concerns: TSH (and Free T4 when indicated)",
+                    "Blood pressure / heart risk: Repeated BP readings and ECG if advised",
+                ],
+            }
+        ],
+        "follow_up_questions": ["Which health concern would you like test information for?"],
+    }
+
+
 def select_progressive_followups(
     state: dict[str, Any],
     conditions: list[dict[str, Any]],
     language: str = "en",
-    max_questions: int = 2,
+    max_questions: int = 1,
 ) -> tuple[list[str], list[str]]:
-    """Pick 1-2 highest-value unasked follow-up questions to progress consultation naturally."""
-    lang = language if language in FOLLOWUP_QUESTIONS["duration"] else "en"
-    present = set(state.get("primary_symptoms", []) + state.get("secondary_symptoms", []))
-    negated = set(state.get("negated_symptoms", []))
-    asked = set(state.get("followups_asked", []))
-    known_syms = present | negated
-
-    candidates: list[str] = []
-    if not state.get("duration_text") and "duration" not in asked:
-        candidates.append("duration")
-
-    if "fever" in present:
-        for key in ("headache", "chills", "eye_pain", "nausea_vomiting", "cough", "temperature"):
-            if key not in asked and key not in known_syms:
-                candidates.append(key)
-    elif "watery_diarrhea" in present or "nausea_vomiting" in present:
-        for key in ("dehydration_signs", "fever", "age_group"):
-            if key not in asked and key not in known_syms:
-                candidates.append(key)
-    elif "cough" in present:
-        for key in ("night_sweats_weight_loss", "fever", "age_group"):
-            if key not in asked and key not in known_syms:
-                candidates.append(key)
-    else:
-        for cond in conditions[:2]:
-            for key in CONDITION_PROFILES.get(cond["slug"], {}).get("key_followups", []):
-                if key not in asked and key not in known_syms and key in FOLLOWUP_QUESTIONS:
-                    candidates.append(key)
-        if state.get("age_group") in (None, "", "unspecified") and "age_group" not in asked:
-            candidates.append("age_group")
-
-    chosen_keys: list[str] = []
-    for k in candidates:
-        if k in FOLLOWUP_QUESTIONS and k not in chosen_keys:
-            chosen_keys.append(k)
-        if len(chosen_keys) >= max_questions:
-            break
-
-    questions = [FOLLOWUP_QUESTIONS[k][lang] for k in chosen_keys]
-    return chosen_keys, questions
+    """Delegate dynamic IG-based single-question selection to Module 6 (Adaptive Response)."""
+    return adaptive_response_module.select_best_followup(
+        state=state,
+        conditions=conditions,
+        followup_bank=FOLLOWUP_QUESTIONS,
+        language=language,
+        max_questions=max_questions,
+    )
 
 
 def merge_and_analyze_consultation(
@@ -1325,10 +1463,12 @@ def merge_and_analyze_consultation(
 
     new_present, new_negated = extract_symptoms(message)
     meta = extract_metadata(message)
+    skipped = is_skip_message(message)
 
     # Track whether this message carries new symptom/clinical info
     has_new_clinical_signal = bool(
-        new_present
+        skipped
+        or new_present
         or new_negated
         or meta["duration_text"]
         or meta["measured_temp"]
@@ -1380,18 +1520,19 @@ def merge_and_analyze_consultation(
         severity=state["severity"],
     )
 
-    # Decide stage: gathering (ask 1-2 progressive Qs) vs assessment (rich possibilities + specialist + tests)
+    # Decide stage: gathering (ask 1 question at a time) vs assessment (rich possibilities + specialist + tests)
     enough_info = (
         len(all_present) >= 3
         or (len(all_present) >= 2 and state["duration_days"] is not None)
         or (len(all_present) >= 1 and len(state["followups_asked"]) >= 3)
+        or (skipped and len(all_present) >= 1 and len(state["followups_asked"]) >= 2)
         or state["severity"] == "severe"
     )
     stage = "assessment" if (all_present and enough_info) else ("gathering" if all_present else "info")
 
     asked_keys, followup_questions = ([], [])
     if all_present and not enough_info:
-        asked_keys, followup_questions = select_progressive_followups(state, conditions, language=language, max_questions=2)
+        asked_keys, followup_questions = select_progressive_followups(state, conditions, language=language, max_questions=1)
     elif all_present and enough_info and len(state["followups_asked"]) < 4:
         # Offer at most 1 final clarifying question when posterior is uncertain
         if len(conditions) >= 2 and (conditions[0]["score"] - conditions[1]["score"]) < 0.25:
@@ -1453,79 +1594,88 @@ def merge_and_analyze_consultation(
             for s in all_present[:5]
             if s in ENTROPY_WEIGHTS
         },
+        "explainability": adaptive_response_module.build_explainability_summary(conditions),
+        "associated_symptom_groups": semantic_interpreter.interpret(message).associated_symptom_groups,
     }
 
 
-def format_consultation_text_reply(analysis: dict[str, Any], language: str = "en") -> str:
-    """Build a compassionate, structured local fallback reply matching the user's language."""
+def format_consultation_text_reply(analysis: dict[str, Any], language: str = "en", user_message: str = "") -> str:
+    """Build a warm, human-like, short-first reply (1-3 sentences, 1 question at a time)."""
     disp = analysis["display"]
     stage = analysis["stage"]
     followups = analysis["follow_up_questions"]
     conds = analysis["possible_conditions"]
     specs = analysis["doctor_recommendations"]
     tests = analysis["recommended_tests"]
+    asks_what_to_do = bool(re.search(r"\b(what should i do|what to do|home care|how to manage|remedy|relief)\b", user_message or "", re.IGNORECASE))
 
     intro_map = {
-        "en": "I'm sorry you're not feeling well. Let's understand your symptoms better.",
-        "ta": "உங்கள் உடல்நிலை சரியில்லாமல் இருப்பதற்கு வருந்துகிறேன். உங்கள் அறிகுறிகளை நன்றாகப் புரிந்துகொள்ளலாம்.",
-        "hi": "मुझे खेद है कि आपकी तबीयत ठीक नहीं है। आइए आपके लक्षणों को बेहतर तरीके से समझें।",
-        "te": "మీకు ఆరోగ్యం బాగోలేనందుకు చింతిస్తున్నాను. మీ లక్షణాలను మరింత బాగా అర్థం చేసుకుందాం.",
-        "ml": "നിങ്ങൾക്ക് സുഖമില്ലാത്തതിൽ വിഷമമുണ്ട്. നിങ്ങളുടെ ലക്ഷണങ്ങൾ നമുക്ക് കൂടുതൽ വ്യക്തമായി മനസ്സിലാക്കാം.",
-        "kn": "ನಿಮ್ಮ ಆರೋಗ್ಯ ಸರಿ ಇಲ್ಲದಿರುವುದಕ್ಕೆ ವಿಷಾದವಿದೆ. ನಿಮ್ಮ ಲಕ್ಷಣಗಳನ್ನು ಚೆನ್ನಾಗಿ ಅರ್ಥಮಾಡಿಕೊಳ್ಳೋಣ.",
-        "bn": "আপনার শরীর ভালো নেই শুনে দুঃখিত। চলুন আপনার লক্ষণগুলো আরও ভালোভাবে বুঝে নিই।",
-        "mr": "तुमची तब्येत बरी नाही याबद्दल मला वाईट वाटते. चला तुमची लक्षणे अधिक चांगल्या प्रकारे समजून घेऊया.",
+        "en": "I'm sorry you're not feeling well.",
+        "ta": "உங்கள் உடல்நிலை சரியில்லாமல் இருப்பதற்கு வருந்துகிறேன்.",
+        "hi": "मुझे खेद है कि आपकी तबीयत ठीक नहीं है।",
+        "te": "మీకు ఆరోగ్యం బాగోలేనందుకు చింతిస్తున్నాను.",
+        "ml": "നിങ്ങൾക്ക് സുഖമില്ലാത്തതിൽ വിഷമമുണ്ട്.",
+        "kn": "ನಿಮ್ಮ ಆರೋಗ್ಯ ಸರಿ ಇಲ್ಲದಿರುವುದಕ್ಕೆ ವಿಷಾದವಿದೆ.",
+        "bn": "আপনার শরীর ভালো নেই শুনে দুঃখিত।",
+        "mr": "तुमची तब्येत बरी नाही याबद्दल मला वाईट वाटते.",
     }
-    lines: list[str] = []
     if stage == "gathering":
-        lines.append(intro_map.get(language, intro_map["en"]))
-        noted = disp["primary_symptoms"] + disp["secondary_symptoms"]
-        if noted:
-            lines.append(f"**Noted so far:** {', '.join(noted)}" + (f" ({disp['duration_text']})" if disp["duration_text"] else ""))
-        if disp["negated_symptoms"]:
-            lines.append(f"**Ruled out by you:** No {', '.join(disp['negated_symptoms'])}")
-        if specs:
-            lines.append("**Recommended Specialist:** " + "; ".join(f"**{s['specialist']}** ({s['reason']})" for s in specs[:2]))
-        if tests:
-            lines.append("**Tests a Doctor May Consider:** " + ", ".join(f"**{t['test_name']}**" for t in tests[:3]))
+        parts = [intro_map.get(language, intro_map["en"])]
+        if asks_what_to_do and "fever" in analysis["state"].get("primary_symptoms", []):
+            if language == "en":
+                parts.append(
+                    "For now, rest well, drink plenty of fluids (water or ORS), keep track of your temperature, "
+                    "and avoid self-medicating with antibiotics."
+                )
+        elif disp["negated_symptoms"]:
+            parts.append(f"Got it — no {', '.join(disp['negated_symptoms'])}.")
+        elif disp["duration_text"] and language == "en":
+            parts.append(f"Thanks for sharing — noted for **{disp['duration_text']}**.")
+
         if followups:
-            lines.append("**To narrow down possibilities safely:**")
-            for idx, q in enumerate(followups, 1):
-                lines.append(f"{idx}. {q}")
-        if conds:
-            top_names = ", ".join(c["name"] for c in conds[:4])
-            lines.append(f"\n*Preliminary possibilities to explore further (not a diagnosis):* {top_names}.")
-        return "\n".join(lines)
+            parts.append(followups[0])
+        elif specs and language == "en":
+            parts.append(f"A **{specs[0]['specialist']}** is usually the best doctor to check this.")
+        return " ".join(parts)
 
-    # Assessment stage
+    # Assessment stage — short summary first (cards + expandable sections carry rich detail!)
     summary_parts = disp["primary_symptoms"] + disp["secondary_symptoms"]
-    lines.append(
-        f"Based on the symptoms you shared (**{', '.join(summary_parts)}**"
-        + (f", duration: **{disp['duration_text']}**" if disp["duration_text"] else "")
-        + "), several conditions can cause a similar pattern. These are **preliminary possibilities only — not a confirmed diagnosis**."
+    top_names = ", ".join(c["name"] for c in conds[:3])
+    short = (
+        f"Your symptoms (**{', '.join(summary_parts)}**"
+        + (f", {disp['duration_text']}" if disp["duration_text"] else "")
+        + f") can occur with several conditions such as **{top_names}**, though this is **not a confirmed diagnosis**."
     )
-    if disp["negated_symptoms"]:
-        lines.append(f"*Noted absent:* {', '.join(disp['negated_symptoms'])}.")
-
-    if conds:
-        lines.append("\n**Possible Conditions to Discuss with a Doctor:**")
-        for c in conds[:3]:
-            lines.append(f"- **{c['name']}** — {c['rationale']} *(Matched: {', '.join(c['matching_symptoms'])})*")
-
     if specs:
-        lines.append("\n**Recommended Specialist:**")
-        for s in specs[:2]:
-            lines.append(f"- **{s['specialist']}** — {s['when_to_consult']}")
-
-    if tests:
-        lines.append("\n**Tests a Doctor May Consider (after evaluation):**")
-        for t in tests[:3]:
-            lines.append(f"- **{t['test_name']}** — {t['what_it_checks']}")
-
+        short += f" A **{specs[0]['specialist']}** can evaluate you properly"
+        if analysis["urgency_level"] in {"prompt", "urgent"}:
+            short += " — please arrange a visit promptly."
+        else:
+            short += "."
     if followups:
-        lines.append(f"\n**One quick follow-up:** {followups[0]}")
+        short += f" {followups[0]}"
+    return short
 
-    lines.append(
-        "\n**Watch for Warning Signs:** Call **112** or **108** immediately if chest pain, difficulty breathing, "
-        "severe bleeding, persistent vomiting, confusion, or fainting develops."
-    )
-    return "\n".join(lines)
+
+def build_consultation_expandables(analysis: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Build optional expandable sections for assessment-stage symptom consultations."""
+    if not analysis or not analysis.get("active") or analysis["stage"] != "assessment":
+        return []
+    sections: list[dict[str, Any]] = []
+    if analysis["possible_conditions"]:
+        sections.append({
+            "title": "Why these conditions may be relevant",
+            "items": [
+                f"{c['name']}: {c['rationale']} (Matched: {', '.join(c['matching_symptoms'])})"
+                for c in analysis["possible_conditions"][:3]
+            ],
+        })
+    sections.append({
+        "title": "Self-care & warning signs to watch for",
+        "items": [
+            "Rest, stay hydrated with clean water/ORS, and keep a record of temperature and symptom changes.",
+            "Do not self-prescribe antibiotics or painkillers without medical advice.",
+            "Call 112 or 108 immediately if chest pain, trouble breathing, severe bleeding, persistent vomiting, confusion, or fainting develops.",
+        ],
+    })
+    return sections

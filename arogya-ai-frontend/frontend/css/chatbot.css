@@ -100,4 +100,23 @@ body.chat-page { height: 100dvh; display: flex; flex-direction: column; overflow
 .clinical-item:last-child { border-bottom: 0; padding-bottom: 0; }
 .followup-btn { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--cyan-border); background: var(--cyan-soft); color: var(--cyan-dark); border-radius: 999px; padding: .35rem .78rem; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; text-align: left; }
 .followup-btn:hover { background: var(--cyan); color: #fff; border-color: var(--cyan); }
+.skip-btn { border: 1px solid var(--border-strong); background: #fff; color: var(--muted); border-radius: 999px; padding: .32rem .72rem; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.skip-btn:hover { color: var(--text); border-color: var(--text); }
 .speak-controls { display: inline-flex; gap: .25rem; align-items: center; }
+
+/* Progressive expandable accordions & inline hospital cards */
+.expand-group { display: grid; gap: .42rem; }
+.expand-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: var(--r-md); padding: .52rem .78rem; font-size: .85rem; }
+.expand-card summary { font-weight: 600; color: var(--primary-dark); cursor: pointer; list-style-position: inside; }
+.expand-card[open] { background: #fff; border-color: #BFDBFE; }
+.expand-list { margin: .4rem 0 0; padding-left: 1.15rem; display: grid; gap: .25rem; }
+.expand-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .15rem; }
+.quick-act-btn { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid #BFDBFE; background: var(--primary-soft); color: var(--primary-dark); border-radius: 999px; padding: .28rem .72rem; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.quick-act-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+.hosp-group-title { font-size: .79rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-dark); padding-bottom: .22rem; border-bottom: 1px solid var(--border); margin-top: .25rem; }
+.hosp-inline-row { padding: .5rem 0; border-bottom: 1px solid var(--border); font-size: .83rem; }
+.hosp-inline-row:last-child { border-bottom: 0; padding-bottom: .1rem; }
+.explain-drawer { margin-top: .32rem; font-size: .78rem; }
+.explain-drawer summary { cursor: pointer; color: var(--primary-dark); font-weight: 600; }
+.contrib-list { display: flex; flex-wrap: wrap; gap: .28rem; margin-top: .3rem; }
+.contrib-list .badge { font-size: .7rem; padding: .1rem .44rem; }

@@ -37,28 +37,27 @@ from app.services.ai_provider import (
     generate_with_ai_api_detailed,
     stream_groq,
 )
+from app.modules import (
+    knowledge_repository,
+    safety_module,
+    user_interaction_module,
+)
 from app.services.audit import record_ai_telemetry, record_disease_search
-from app.services.language_detection import detect_language
+from app.services import hospitals as hosp_svc
+from app.services.language_detection import LANGUAGE_NAMES, detect_language
 from app.services.medlineplus import retrieve_medlineplus
 from app.services.nlp_engine import (
     DISEASE_ALIASES,
     OFF_TOPIC_REDIRECTS,
     SECTION_LABELS,
     detect_intents,
-    nlp_engine,
-)
-from app.services.safety import (
-    check_user_message,
-    ensure_disclaimer,
-    get_diagnosis_refusal,
-    get_disclaimer,
-    get_emergency_notice,
-    get_prescription_refusal,
-    validate_bot_response,
 )
 from app.services.symptom_analyzer import (
     CONDITION_PROFILES,
     SYMPTOM_LEXICON,
+    answer_specialist_question,
+    answer_test_question,
+    build_consultation_expandables,
     format_consultation_text_reply,
     is_unrelated_query,
     merge_and_analyze_consultation,
@@ -380,52 +379,159 @@ def _persist_turn(
 
 
 def _attach_db_sources_for_conditions(conditions: list[dict[str, Any]]) -> list[dict[str, str]]:
-    out: list[dict[str, str]] = []
-    seen_urls: set[str] = set()
-    for c in conditions[:3]:
-        d = Disease.query.filter_by(slug=c["slug"]).first()
-        if not d:
-            continue
-        for src in d.sources:
-            if src.url not in seen_urls:
-                seen_urls.add(src.url)
-                out.append({"title": src.name, "name": src.name, "url": src.url, "source_type": "database"})
-    return out
+    return knowledge_repository.get_sources_for_conditions(conditions)
 
 
-def _structured_payload(analysis: dict[str, Any] | None, emergency: bool = False) -> dict[str, Any]:
+def _detect_explicit_language_request(text: str) -> tuple[str | None, bool]:
+    named = set()
+    for slug, aliases in DISEASE_ALIASES.items():
+        named.add(slug)
+        named.update(a for a in aliases if len(a) > 3)
+    return user_interaction_module.detect_language_switch(text, named_topics=named)
+
+
+def _parse_hospital_intent(text: str) -> dict[str, Any] | None:
+    return user_interaction_module.parse_hospital_request(text)
+
+
+def _resolve_inline_hospitals(
+    intent: dict[str, Any],
+    lat: float | None,
+    lon: float | None,
+    config: dict[str, Any],
+) -> tuple[str, dict[str, Any] | None, bool]:
+    """Run real hospital discovery (never fabricated) and return (short_reply, hospitals_payload, request_location)."""
+    ftype = intent["facility_type"]
+    loc_query = intent["location_query"]
+    resolved_label = ""
+
+    if lat is not None and lon is not None:
+        center_lat, center_lon = lat, lon
+        resolved_label = "your current location"
+    elif loc_query:
+        try:
+            center_lat, center_lon, resolved_label = hosp_svc.geocode_location(loc_query)
+        except hosp_svc.HospitalServiceError as exc:
+            return (
+                f"I couldn't look up **{loc_query}** right now ({exc}). "
+                "Please double-check the city or 6-digit PIN code, or open the **Hospitals** page to try again.",
+                None,
+                False,
+            )
+    else:
+        label = "government hospitals" if ftype == "government" else ("private hospitals" if ftype == "private" else "hospitals")
+        return (
+            f"Sure! Tap **Share My Location** below so I can find real nearby **{label}**, "
+            "or type your city, area, or 6-digit PIN code (for example, *\"hospitals in Coimbatore\"*).",
+            None,
+            True,
+        )
+
+    try:
+        res = hosp_svc.discover_nearby_hospitals(
+            center_lat,
+            center_lon,
+            radius_m=8000,
+            facility_type=ftype,
+            config=config,
+        )
+    except hosp_svc.HospitalServiceError as exc:
+        return (
+            f"The live hospital map service is temporarily unavailable ({exc}). "
+            "I never list fabricated hospitals — please try again shortly or call **112 / 108** in an emergency.",
+            None,
+            False,
+        )
+
+    res["resolved_location"] = resolved_label
+    res["facility_filter"] = ftype
+    g_cnt = len(res.get("government_hospitals") or [])
+    p_cnt = len(res.get("private_hospitals") or [])
+    total = g_cnt + p_cnt
+    if total == 0:
+        reply = (
+            f"I didn't find any matching **{ftype if ftype != 'all' else 'verified'}** hospitals within "
+            f"{res['radius_km']} km of **{resolved_label}** in live map data ({res['source']}). "
+            "Try searching a wider area or a nearby city on the **Hospitals** page."
+        )
+    else:
+        parts = []
+        if ftype in {"all", "government"}:
+            parts.append(f"**{g_cnt} government**")
+        if ftype in {"all", "private"}:
+            parts.append(f"**{p_cnt} private**")
+        reply = (
+            f"I found {' and '.join(parts)} real hospital{'s' if total != 1 else ''} near **{resolved_label}** "
+            f"(source: {res['source']}). Please confirm availability and phone details directly before visiting."
+        )
+    return reply, res, False
+
+
+def _structured_payload(
+    analysis: dict[str, Any] | None,
+    emergency: bool = False,
+    *,
+    expandable_sections: list[dict[str, Any]] | None = None,
+    doctor_recommendations: list[dict[str, Any]] | None = None,
+    recommended_tests: list[dict[str, Any]] | None = None,
+    follow_up_questions: list[str] | None = None,
+    hospitals: dict[str, Any] | None = None,
+    request_location: bool = False,
+    show_hospitals: bool | None = None,
+) -> dict[str, Any]:
     if not analysis or not analysis.get("active"):
         return {
             "symptom_analysis": None,
-            "follow_up_questions": [],
+            "follow_up_questions": list(follow_up_questions or []),
             "possible_conditions": [],
-            "doctor_recommendations": [],
-            "recommended_tests": [],
-            "show_hospitals": bool(emergency),
+            "doctor_recommendations": list(doctor_recommendations or []),
+            "recommended_tests": list(recommended_tests or []),
+            "expandable_sections": list(expandable_sections or []),
+            "explainability": None,
+            "hospitals": hospitals,
+            "request_location": bool(request_location),
+            "show_hospitals": bool(emergency if show_hospitals is None else (emergency or show_hospitals)),
+            "safety_module_checked": True,
         }
     return {
         "symptom_analysis": analysis["display"],
-        "follow_up_questions": analysis["follow_up_questions"],
+        "follow_up_questions": list(follow_up_questions if follow_up_questions is not None else analysis["follow_up_questions"]),
         "possible_conditions": analysis["possible_conditions"],
-        "doctor_recommendations": analysis["doctor_recommendations"],
-        "recommended_tests": analysis["recommended_tests"],
-        "show_hospitals": bool(emergency or analysis["show_hospitals"]),
+        "doctor_recommendations": list(doctor_recommendations if doctor_recommendations is not None else analysis["doctor_recommendations"]),
+        "recommended_tests": list(recommended_tests if recommended_tests is not None else analysis["recommended_tests"]),
+        "expandable_sections": list(expandable_sections if expandable_sections is not None else build_consultation_expandables(analysis)),
+        "explainability": analysis.get("explainability"),
+        "hospitals": hospitals,
+        "request_location": bool(request_location),
+        "show_hospitals": bool(emergency or analysis["show_hospitals"] or show_hospitals),
+        "safety_module_checked": True,
     }
 
 
-def _prepare_context(cleaned_message: str, requested_language: str | None, session_id: str, user: User | None) -> dict[str, Any]:
+def _prepare_context(
+    cleaned_message: str,
+    requested_language: str | None,
+    session_id: str,
+    user: User | None,
+    lat: float | None = None,
+    lon: float | None = None,
+) -> dict[str, Any]:
     cfg = current_app.config
     min_ctx = float(cfg.get("NLP_CONTEXT_MIN_SCORE", 0.14))
     max_turns = int(cfg.get("MAX_HISTORY_TURNS", 8))
 
     detected_lang, detect_conf = detect_language(cleaned_message, fallback="en")
-    target_lang = requested_language if (requested_language and requested_language != "auto") else detected_lang
+    explicit_lang, is_prev_lang_switch = _detect_explicit_language_request(cleaned_message)
+    if explicit_lang:
+        target_lang = explicit_lang
+    else:
+        target_lang = requested_language if (requested_language and requested_language != "auto") else detected_lang
 
     chat_session = _get_or_create_session(session_id, user, target_lang, cleaned_message)
     recent_history = _load_recent_history(chat_session, max_turns)
 
-    # 1. Negation-aware emergency & self-harm check BEFORE scoring or LLM calls
-    safety_check = check_user_message(cleaned_message)
+    # 1. Module 7 — Negation-aware emergency & self-harm check BEFORE hospital lookup, scoring, or LLM calls
+    safety_check = safety_module.check_input(cleaned_message)
     safety_flags: list[str] = list(safety_check["flags"])
     emergency = bool(safety_check["emergency"])
     self_harm = bool(safety_check["self_harm"])
@@ -444,24 +550,78 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
             "self_harm": self_harm,
             "matched_category": matched_cat,
             "analysis": None,
-            "reply_text": ensure_disclaimer(
-                get_emergency_notice(target_lang, self_harm=self_harm),
-                target_lang,
-            ),
+            "reply_text": safety_module.emergency_notice(target_lang, self_harm=self_harm),
             "sources": [],
             "engine_used": "safety",
             "translated": True,
+            "expandable_sections": [],
+            "doctor_recommendations": [],
+            "recommended_tests": [],
+            "follow_up_questions": [],
+            "hospitals": None,
+            "request_location": False,
         }
 
-    # 2. Structured Symptom Analysis + Entropy-Weighted Naive Bayes Consultation State
-    prev_state = _load_symptom_state(chat_session)
-    analysis = merge_and_analyze_consultation(cleaned_message, prev_state, language=target_lang)
+    # 2. Inline verified hospital discovery (real Overpass/Nominatim/Google Places only — zero fakes)
+    hosp_intent = _parse_hospital_intent(cleaned_message)
+    if hosp_intent is not None:
+        h_reply, h_data, req_loc = _resolve_inline_hospitals(hosp_intent, lat, lon, cfg)
+        return {
+            "short_circuit": True,
+            "chat_session": chat_session,
+            "detected_lang": detected_lang,
+            "detect_conf": detect_conf,
+            "target_lang": target_lang,
+            "safety_check": safety_check,
+            "safety_flags": safety_flags,
+            "emergency": False,
+            "self_harm": False,
+            "matched_category": "",
+            "analysis": None,
+            "reply_text": safety_module.attach_disclaimer(h_reply, target_lang),
+            "sources": [],
+            "engine_used": "hospitals",
+            "translated": True,
+            "expandable_sections": [],
+            "doctor_recommendations": [],
+            "recommended_tests": [],
+            "follow_up_questions": [],
+            "hospitals": h_data,
+            "request_location": req_loc,
+        }
 
-    # 3. Multi-turn follow-up disease resolution for local NLP mode
+    # 3. Direct explicit follow-up language switch ("Can you explain this in Malayalam?")
+    prev_ai_text = ""
+    if is_prev_lang_switch and explicit_lang and recent_history:
+        for turn in reversed(recent_history):
+            if turn.get("role") == "ai" and turn.get("content"):
+                prev_ai_text = turn["content"]
+                break
+
+    # 4. Specialist comparison / 'which doctor' & screening test Q&A (all 15 specialties)
+    spec_qa = None if is_prev_lang_switch else answer_specialist_question(cleaned_message, language=target_lang)
+    test_qa = None if (is_prev_lang_switch or spec_qa) else answer_test_question(cleaned_message, language=target_lang)
+
+    # 5. Structured Symptom Analysis + Entropy-Weighted Naive Bayes Consultation State
+    #    Topic-switch guard: do not pollute standalone Q&A (diet, doctor compare, lang switch) with stale fever state
+    prev_state = _load_symptom_state(chat_session)
+    reset_topic = bool(re.search(r"\b(new topic|different question|forget that|start over|change topic)\b", cleaned_message, re.IGNORECASE))
+    if spec_qa or test_qa or is_prev_lang_switch:
+        analysis = {"active": False, "has_new_clinical_signal": False, "new_present_ids": [], "new_negated_ids": [], "state": prev_state or {}, "display": {}, "stage": "info", "urgency_level": "routine", "follow_up_questions": [], "possible_conditions": [], "doctor_recommendations": [], "recommended_tests": [], "show_hospitals": False}
+    else:
+        analysis = merge_and_analyze_consultation(cleaned_message, None if reset_topic else prev_state, language=target_lang)
+
+    # 6. Multi-turn follow-up disease resolution for local NLP mode
     followup_slug = _infer_followup_disease(cleaned_message, recent_history)
+    if is_prev_lang_switch and prev_ai_text and not followup_slug:
+        low_prev = prev_ai_text.lower()
+        for slug, aliases in DISEASE_ALIASES.items():
+            if slug in low_prev or any(a in low_prev for a in aliases if len(a) > 4):
+                followup_slug = slug
+                break
     nlp_query = f"{followup_slug} {cleaned_message}" if followup_slug else cleaned_message
 
-    nlp_result = nlp_engine.search_and_respond(
+    nlp_result = knowledge_repository.search_and_retrieve(
         nlp_query,
         target_lang=target_lang,
         english_query=None,
@@ -474,12 +634,14 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
         detected_lang != "en"
         and nlp_result.get("matched_type") == "none"
         and not analysis["active"]
+        and not spec_qa
+        and not test_qa
         and cfg.get("TRANSLATION_PROVIDER", "auto") != "none"
     ):
         q_tr = translate_text(cleaned_message, target_lang="en", source_lang=detected_lang, config=cfg)
         if q_tr.translated:
             english_query = q_tr.text
-            nlp_result = nlp_engine.search_and_respond(
+            nlp_result = knowledge_repository.search_and_retrieve(
                 cleaned_message,
                 target_lang=target_lang,
                 english_query=english_query,
@@ -489,8 +651,11 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
     has_health_kw = (
         nlp_result.get("matched_type") in {"disease", "faq", "health_info"}
         or bool(analysis["has_new_clinical_signal"])
+        or bool(spec_qa)
+        or bool(test_qa)
+        or bool(is_prev_lang_switch and prev_ai_text)
         or bool(detect_intents(cleaned_message))
-        or bool(re.search(r"\b(doctor|specialist|hospital|test|blood|health|vaccine|diet|nutrition|exercise|sleep|medicine|tablet|fever|pain|symptom)\b", cleaned_message, re.IGNORECASE))
+        or bool(re.search(r"\b(doctor|specialist|hospital|test|blood|health|vaccine|diet|nutrition|exercise|sleep|medicine|tablet|fever|pain|symptom|cardio|neuro|skin|kidney|dental|ent)\b", cleaned_message, re.IGNORECASE))
     )
     unrelated = is_unrelated_query(cleaned_message, analysis["new_present_ids"], has_health_kw)
 
@@ -510,7 +675,7 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
 
     # Retrieve additional trusted health topic excerpts from MedlinePlus (separate module)
     mp_context, mp_sources = "", []
-    if not unrelated and nlp_result.get("matched_type") != "greeting":
+    if not unrelated and nlp_result.get("matched_type") != "greeting" and not spec_qa and not test_qa:
         mp_query = english_query if english_query else (cleaned_message if detected_lang == "en" else "")
         if not mp_query and analysis["active"]:
             mp_query = " ".join(SYMPTOM_LEXICON[s]["label"] for s in analysis["state"]["primary_symptoms"][:2] if s in SYMPTOM_LEXICON)
@@ -522,6 +687,14 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
         db_sources = _merge_sources(db_sources, _attach_db_sources_for_conditions(analysis["possible_conditions"]))
     sources = _merge_sources(db_sources, mp_sources)
 
+    db_ctx_text = nlp_result.get("context_text") or ""
+    if spec_qa:
+        db_ctx_text = f"SPECIALIST GUIDANCE:\n{spec_qa['reply']}\n\n{db_ctx_text}".strip()
+    elif test_qa:
+        db_ctx_text = f"DIAGNOSTIC TEST GUIDANCE:\n{test_qa['reply']}\n\n{db_ctx_text}".strip()
+    elif is_prev_lang_switch and prev_ai_text:
+        db_ctx_text = f"PREVIOUS ASSISTANT MESSAGE TO EXPLAIN IN {LANGUAGE_NAMES.get(target_lang, target_lang)}:\n{prev_ai_text}".strip()
+
     return {
         "short_circuit": False,
         "chat_session": chat_session,
@@ -529,6 +702,11 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
         "detected_lang": detected_lang,
         "detect_conf": detect_conf,
         "target_lang": target_lang,
+        "explicit_lang": explicit_lang,
+        "is_prev_lang_switch": is_prev_lang_switch,
+        "prev_ai_text": prev_ai_text,
+        "spec_qa": spec_qa,
+        "test_qa": test_qa,
         "safety_check": safety_check,
         "safety_flags": safety_flags,
         "emergency": False,
@@ -538,7 +716,7 @@ def _prepare_context(cleaned_message: str, requested_language: str | None, sessi
         "unrelated": unrelated,
         "clinical_context": _build_clinical_context_for_llm(analysis),
         "nlp_result": nlp_result,
-        "db_context": nlp_result.get("context_text") or "",
+        "db_context": db_ctx_text,
         "mp_context": mp_context,
         "sources": [] if unrelated else sources,
         "matched_disease_id": None if unrelated else matched_disease_id,
@@ -555,7 +733,7 @@ _PERSONAL_SYMPTOM_RE = re.compile(
 
 
 def _select_local_reply(prep: dict[str, Any], raw_message: str = "") -> tuple[str, str, str]:
-    """Return (reply_text, engine_used, reply_lang) using Naive Bayes consultation or NLP."""
+    """Return (reply_text, engine_used, reply_lang) using specialist/test QA, Naive Bayes, or NLP."""
     target_lang = prep["target_lang"]
     nlp_result = prep["nlp_result"]
     analysis = prep["analysis"]
@@ -563,12 +741,26 @@ def _select_local_reply(prep: dict[str, Any], raw_message: str = "") -> tuple[st
     if prep.get("unrelated"):
         return OFF_TOPIC_REDIRECTS.get(target_lang, OFF_TOPIC_REDIRECTS["en"]), "nlp", target_lang
 
+    # Direct specialist comparison / 'which doctor' answers (15 specialties, zero fake doctors)
+    if prep.get("spec_qa"):
+        return prep["spec_qa"]["reply"], "nlp", "en"
+
+    # Direct screening/diagnostic test guidance (for discussion with doctor)
+    if prep.get("test_qa"):
+        return prep["test_qa"]["reply"], "nlp", "en"
+
+    # Explicit follow-up language switch ("Can you explain this in Malayalam?")
+    if prep.get("is_prev_lang_switch") and prep.get("prev_ai_text"):
+        if nlp_result.get("matched_type") == "disease" and nlp_result.get("reply_language") == target_lang:
+            return nlp_result["reply"], "nlp", target_lang
+        # Honest translation attempt of previous reply (never falsely claims English is translated)
+        return prep["prev_ai_text"], "nlp", "en"
+
     # Pure negation message (e.g. "no fever", "I have no fever") — never match negated disease!
     if analysis and analysis["new_negated_ids"] and not analysis["new_present_ids"] and nlp_result.get("matched_type") != "disease":
         ruled_out = ", ".join(SYMPTOM_LEXICON[s]["label"] for s in analysis["new_negated_ids"] if s in SYMPTOM_LEXICON)
         return (
-            f"Noted — you reported **no {ruled_out}**. "
-            "Could you tell me which symptoms you *are* currently experiencing and for how many days?",
+            f"Got it — no {ruled_out}. What symptoms are you currently experiencing, and for how many days?",
             "naive_bayes",
             target_lang,
         )
@@ -577,9 +769,41 @@ def _select_local_reply(prep: dict[str, Any], raw_message: str = "") -> tuple[st
     is_encyclopedic = nlp_result.get("matched_type") == "disease" and not has_personal and nlp_result.get("confidence", 0) >= 0.64
 
     if analysis and analysis["active"] and analysis["has_new_clinical_signal"] and not is_encyclopedic:
-        return format_consultation_text_reply(analysis, language=target_lang), "naive_bayes", target_lang
+        return format_consultation_text_reply(analysis, language=target_lang, user_message=raw_message), "naive_bayes", target_lang
 
     return nlp_result["reply"], "nlp", nlp_result.get("reply_language", target_lang)
+
+
+def _extract_ui_extras(prep: dict[str, Any]) -> dict[str, Any]:
+    spec_qa = prep.get("spec_qa")
+    test_qa = prep.get("test_qa")
+    nlp_res = prep.get("nlp_result") or {}
+    if prep.get("unrelated"):
+        return {}
+    if spec_qa:
+        return {
+            "doctor_recommendations": spec_qa.get("doctor_recommendations") or [],
+            "expandable_sections": spec_qa.get("expandable_sections") or [],
+            "follow_up_questions": spec_qa.get("follow_up_questions") or [],
+            "show_hospitals": bool(spec_qa.get("show_hospitals")),
+        }
+    if test_qa:
+        return {
+            "recommended_tests": test_qa.get("recommended_tests") or [],
+            "expandable_sections": test_qa.get("expandable_sections") or [],
+            "follow_up_questions": test_qa.get("follow_up_questions") or [],
+        }
+    analysis = prep.get("analysis")
+    if analysis and analysis.get("active") and not (
+        nlp_res.get("matched_type") == "disease" and not analysis.get("has_new_clinical_signal")
+    ):
+        return {
+            "expandable_sections": build_consultation_expandables(analysis),
+        }
+    return {
+        "expandable_sections": nlp_res.get("expandable_sections") or [],
+        "follow_up_questions": nlp_res.get("follow_up_questions") or [],
+    }
 
 
 def _finalize_reply(
@@ -594,7 +818,7 @@ def _finalize_reply(
     fallback_notice: str | None = None,
 ) -> tuple[str, bool]:
     cfg = current_app.config
-    reply_text, was_modified, out_flags = validate_bot_response(raw_reply, target_lang)
+    reply_text, was_modified, out_flags = safety_module.validate_output(raw_reply, target_lang)
     if was_modified:
         safety_flags.extend(out_flags)
 
@@ -611,11 +835,11 @@ def _finalize_reply(
 
     prefixes: list[str] = []
     if emergency:
-        prefixes.append(get_emergency_notice(target_lang, self_harm=False))
+        prefixes.append(safety_module.emergency_notice(target_lang, self_harm=False))
     if safety_check["asks_prescription"]:
-        prefixes.append(get_prescription_refusal(target_lang))
+        prefixes.append(safety_module.prescription_refusal(target_lang))
     if safety_check["asks_diagnosis"]:
-        prefixes.append(get_diagnosis_refusal(target_lang))
+        prefixes.append(safety_module.diagnosis_refusal(target_lang))
 
     if prefixes:
         if (safety_check["asks_diagnosis"] or safety_check["asks_prescription"]) and nlp_matched_type == "none" and engine_used == "nlp":
@@ -626,7 +850,7 @@ def _finalize_reply(
     if fallback_notice and engine_used in {"nlp", "naive_bayes"}:
         reply_text = f"*{fallback_notice}*\n\n{reply_text}"
 
-    reply_text = ensure_disclaimer(reply_text, target_lang)
+    reply_text = safety_module.attach_disclaimer(reply_text, target_lang)
     return reply_text, translated
 
 
@@ -635,6 +859,8 @@ def process_chat_message(
     requested_language: str | None,
     session_id: str,
     user: User | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
 ) -> dict[str, Any]:
     """Run the hybrid healthcare assistant pipeline and return structured JSON dict."""
     cleaned_message = (message or "").strip()
@@ -645,12 +871,13 @@ def process_chat_message(
     threshold = float(cfg.get("NLP_CONFIDENCE_THRESHOLD", 0.58))
     ai_mode = (cfg.get("AI_PROVIDER") or "auto").strip().lower()
 
-    prep = _prepare_context(cleaned_message, requested_language, session_id, user)
+    prep = _prepare_context(cleaned_message, requested_language, session_id, user, lat=lat, lon=lon)
     if prep["short_circuit"]:
-        _persist_clinical_records(
-            prep["chat_session"], user, None, prep["target_lang"],
-            emergency=True, self_harm=prep["self_harm"], matched_category=prep["matched_category"],
-        )
+        if prep["emergency"]:
+            _persist_clinical_records(
+                prep["chat_session"], user, None, prep["target_lang"],
+                emergency=True, self_harm=prep["self_harm"], matched_category=prep["matched_category"],
+            )
         ai_msg = _persist_turn(
             chat_session=prep["chat_session"],
             user=user,
@@ -659,8 +886,8 @@ def process_chat_message(
             target_lang=prep["target_lang"],
             detected_lang=prep["detected_lang"],
             sources=[],
-            engine_used="safety",
-            emergency=True,
+            engine_used=prep["engine_used"],
+            emergency=prep["emergency"],
             safety_flags=prep["safety_flags"],
             ai_attempts=[],
             matched_disease_id=None,
@@ -676,12 +903,18 @@ def process_chat_message(
             "translated": True,
             "sources": [],
             "session_id": prep["chat_session"].session_id,
-            "emergency": True,
+            "emergency": prep["emergency"],
             "safety_flags": prep["safety_flags"],
-            "engine": "safety",
+            "engine": prep["engine_used"],
             "model": None,
-            "disclaimer": get_disclaimer(prep["target_lang"]),
-            **_structured_payload(None, emergency=True),
+            "disclaimer": safety_module.disclaimer(prep["target_lang"]),
+            **_structured_payload(
+                None,
+                emergency=prep["emergency"],
+                hospitals=prep.get("hospitals"),
+                request_location=bool(prep.get("request_location")),
+                show_hospitals=bool(prep.get("hospitals") or prep.get("request_location")),
+            ),
         }
 
     nlp_result = prep["nlp_result"]
@@ -780,8 +1013,12 @@ def process_chat_message(
         "safety_flags": prep["safety_flags"],
         "engine": engine_used,
         "model": model_used,
-        "disclaimer": get_disclaimer(prep["target_lang"]),
-        **_structured_payload(None if prep.get("unrelated") else prep["analysis"], emergency=False),
+        "disclaimer": safety_module.disclaimer(prep["target_lang"]),
+        **_structured_payload(
+            None if prep.get("unrelated") else prep["analysis"],
+            emergency=False,
+            **_extract_ui_extras(prep),
+        ),
     }
 
 
@@ -790,6 +1027,8 @@ def stream_chat_message(
     requested_language: str | None,
     session_id: str,
     user: User | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Yield structured SSE events ('meta', 'delta', 'done') streaming Groq tokens live."""
     cleaned_message = (message or "").strip()
@@ -799,7 +1038,7 @@ def stream_chat_message(
 
     cfg = current_app.config
     ai_mode = (cfg.get("AI_PROVIDER") or "auto").strip().lower()
-    prep = _prepare_context(cleaned_message, requested_language, session_id, user)
+    prep = _prepare_context(cleaned_message, requested_language, session_id, user, lat=lat, lon=lon)
 
     yield {
         "event": "meta",
@@ -812,10 +1051,11 @@ def stream_chat_message(
     }
 
     if prep["short_circuit"]:
-        _persist_clinical_records(
-            prep["chat_session"], user, None, prep["target_lang"],
-            emergency=True, self_harm=prep["self_harm"], matched_category=prep["matched_category"],
-        )
+        if prep["emergency"]:
+            _persist_clinical_records(
+                prep["chat_session"], user, None, prep["target_lang"],
+                emergency=True, self_harm=prep["self_harm"], matched_category=prep["matched_category"],
+            )
         ai_msg = _persist_turn(
             chat_session=prep["chat_session"],
             user=user,
@@ -824,8 +1064,8 @@ def stream_chat_message(
             target_lang=prep["target_lang"],
             detected_lang=prep["detected_lang"],
             sources=[],
-            engine_used="safety",
-            emergency=True,
+            engine_used=prep["engine_used"],
+            emergency=prep["emergency"],
             safety_flags=prep["safety_flags"],
             ai_attempts=[],
             matched_disease_id=None,
@@ -842,12 +1082,18 @@ def stream_chat_message(
                 "translated": True,
                 "sources": [],
                 "session_id": prep["chat_session"].session_id,
-                "emergency": True,
+                "emergency": prep["emergency"],
                 "safety_flags": prep["safety_flags"],
-                "engine": "safety",
+                "engine": prep["engine_used"],
                 "model": None,
-                "disclaimer": get_disclaimer(prep["target_lang"]),
-                **_structured_payload(None, emergency=True),
+                "disclaimer": safety_module.disclaimer(prep["target_lang"]),
+                **_structured_payload(
+                    None,
+                    emergency=prep["emergency"],
+                    hospitals=prep.get("hospitals"),
+                    request_location=bool(prep.get("request_location")),
+                    show_hospitals=bool(prep.get("hospitals") or prep.get("request_location")),
+                ),
             },
         }
         return
@@ -985,7 +1231,11 @@ def stream_chat_message(
             "safety_flags": prep["safety_flags"],
             "engine": engine_used,
             "model": model_used,
-            "disclaimer": get_disclaimer(prep["target_lang"]),
-            **_structured_payload(None if prep.get("unrelated") else prep["analysis"], emergency=False),
+            "disclaimer": safety_module.disclaimer(prep["target_lang"]),
+            **_structured_payload(
+                None if prep.get("unrelated") else prep["analysis"],
+                emergency=False,
+                **_extract_ui_extras(prep),
+            ),
         },
     }

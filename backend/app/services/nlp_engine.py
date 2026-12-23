@@ -235,6 +235,92 @@ DISEASE_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
+def _first_sentences(text: str, count: int = 2) -> str:
+    """Return the first 1-2 sentences for a concise short-answer-first opening."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned:
+        return ""
+    parts = re.split(r"(?<=[.!?।])\s+", cleaned)
+    short = " ".join(parts[:count]).strip()
+    return short if len(short) <= 280 else short[:277].rsplit(" ", 1)[0] + "..."
+
+
+GENERAL_HEALTH_ANSWERS: list[tuple[re.Pattern[str], str, list[dict[str, Any]], list[str]]] = [
+    (
+        re.compile(r"\b(healthy diet|balanced diet|what should i eat|nutrition tips?|diet tips?|healthy food|healthy eating)\b", re.IGNORECASE),
+        "A **healthy, balanced diet** combines vegetables, fruits, whole grains, lean protein, healthy fats, and plenty of water every day — while limiting excess sugar, salt, and ultra-processed foods.",
+        [
+            {"title": "Simple daily plate guide (ICMR / WHO)", "items": [
+                "Fill about half your plate with seasonal vegetables and whole fruits.",
+                "Choose whole grains (millets, brown rice, oats, whole wheat) over refined flour.",
+                "Include daily protein: dal/lentils, beans, eggs, fish, curd, tofu, or nuts.",
+                "Limit added sugar, deep-fried snacks, sugary drinks, and keep salt under 5 g/day.",
+            ]},
+            {"title": "Hydration & habits", "items": [
+                "Drink clean, safe water regularly throughout the day.",
+                "Eat at regular meal times and avoid skipping breakfast.",
+                "Adjust portions if you have diabetes, kidney disease, or high blood pressure — confirm with a doctor or dietitian.",
+            ]},
+        ],
+        ["Would you like diet tips for a specific goal like diabetes, heart health, or weight management?"],
+    ),
+    (
+        re.compile(r"\b(health tips?|healthy lifestyle|stay healthy|how to be healthy|wellness tips?)\b", re.IGNORECASE),
+        "Staying healthy starts with **five daily habits**: balanced meals, 30 minutes of movement, 7–8 hours of sleep, clean drinking water/hand hygiene, and stress care.",
+        [
+            {"title": "Simple preventive habits", "items": [
+                "Move your body: brisk walking, cycling, yoga, or home exercises at least 150 minutes/week.",
+                "Wash hands with soap before eating and after using the toilet.",
+                "Avoid tobacco and limit alcohol.",
+                "Keep routine check-ups (blood pressure, blood sugar, vaccinations) up to date.",
+            ]},
+            {"title": "When to check with a doctor", "items": [
+                "Schedule preventive screening yearly if you are over 30 or have family history of diabetes/high BP.",
+            ]},
+        ],
+        ["Would you like tips focused on diet, sleep, exercise, or preventing a specific illness?"],
+    ),
+    (
+        re.compile(r"\b(explain my symptoms?|check my symptoms?|analyze my symptoms?|symptom checker)\b", re.IGNORECASE),
+        "I can help you organize your symptoms and understand preliminary possibilities (not a confirmed diagnosis). What is the **main symptom** bothering you right now?",
+        [],
+        ["Tell me your main symptom (for example, fever, headache, cough, or stomach pain)."],
+    ),
+    (
+        re.compile(r"\b(first aid|minor cut|minor burn|nosebleed)\b", re.IGNORECASE),
+        "For **minor first aid**, stay calm, clean wounds gently with clean running water, cool minor burns under cool (not ice) running water for 10–20 minutes, and seek medical care for deep cuts, severe burns, or uncontrolled bleeding.",
+        [
+            {"title": "Important safety reminders", "items": [
+                "Do NOT apply toothpaste, butter, oil, or turmeric directly on burns.",
+                "For severe bleeding, burns covering a large area, choking, poisoning, or snake bite — call 112 or 108 immediately.",
+            ]},
+        ],
+        ["Is this for a minor injury, or are you asking about an urgent situation right now?"],
+    ),
+]
+
+
+def _format_general_health_answer(query: str, target_lang: str) -> dict[str, Any] | None:
+    if target_lang != "en":
+        return None
+    for pat, reply, expandables, followups in GENERAL_HEALTH_ANSWERS:
+        if pat.search(query or ""):
+            return {
+                "reply": reply,
+                "expandable_sections": expandables,
+                "follow_up_questions": followups,
+                "confidence": 0.85,
+                "intent": "general_health",
+                "matched_type": "health_info",
+                "sources": [],
+                "context_text": reply,
+                "reply_language": "en",
+                "translated": True,
+                "needs_llm": False,
+            }
+    return None
+
+
 def preprocess_text(text: str) -> str:
     """Normalize text while preserving Unicode Indic script characters."""
     lowered = (text or "").strip().lower()
@@ -464,7 +550,7 @@ class PublicHealthNLPEngine:
         disease: Disease,
         intents: list[str],
         target_lang: str,
-    ) -> tuple[str, list[dict[str, str]], str, bool]:
+    ) -> tuple[str, list[dict[str, str]], str, bool, list[dict[str, Any]]]:
         data = disease.to_dict(lang=target_lang, include_details=True)
         resolved_lang = data["language"]
         is_translated = data["translated"]
@@ -472,18 +558,32 @@ class PublicHealthNLPEngine:
 
         name = data["name"]
         sections: list[str] = []
+        expandables: list[dict[str, Any]] = []
 
         if not intents:
-            sections.append(f"**{labels['about'].format(name=name)}**\n{data['description']}")
+            # SHORT ANSWER FIRST: concise 1-2 sentence definition naming the disease, details inside expandable sections!
+            short_desc = _first_sentences(data.get("description") or data.get("overview") or "", count=2)
+            opening = short_desc or data["description"]
+            if name and name.lower() not in opening.lower():
+                opening = f"**{name}:** {opening}"
+            sections.append(opening)
+            if data.get("causes"):
+                expandables.append({"title": labels["causes"], "content": data["causes"]})
             if data.get("symptoms"):
-                items = "\n".join(f"- {item}" for item in data["symptoms"][:5])
-                sections.append(f"**{labels['symptoms'].format(name=name)}**\n{items}")
+                expandables.append({"title": labels["symptoms"].format(name=name), "items": data["symptoms"][:6]})
             if data.get("prevention"):
-                items = "\n".join(f"- {item}" for item in data["prevention"][:5])
-                sections.append(f"**{labels['prevention'].format(name=name)}**\n{items}")
+                expandables.append({"title": labels["prevention"].format(name=name), "items": data["prevention"][:6]})
             if data.get("warning_signs"):
-                items = "\n".join(f"- {item}" for item in data["warning_signs"][:4])
-                sections.append(f"**{labels['warning']}**\n{items}")
+                expandables.append({"title": labels["warning"], "items": data["warning_signs"][:5]})
+            when_map = {
+                "en": "Visit a doctor if symptoms persist past 2–3 days, worsen, or if any warning sign appears.",
+                "ta": "அறிகுறிகள் 2–3 நாட்களுக்கு மேல் தொடர்ந்தாலோ, அதிகரித்தாலோ, எச்சரிக்கை அறிகுறிகள் தோன்றினாலோ மருத்துவரை அணுகவும்.",
+                "hi": "यदि लक्षण 2–3 दिनों से अधिक रहें, बढ़ें, या कोई चेतावनी संकेत दिखे, तो डॉक्टर से मिलें।",
+                "te": "లక్షణాలు 2–3 రోజులకు మించి కొనసాగినా, తీవ్రమైనా లేదా హెచ్చరిక సంకేతాలు కనిపించినా వైద్యుడిని సంప్రదించండి.",
+                "ml": "ലക്ഷണങ്ങൾ 2–3 ദിവസത്തിലധികം തുടർന്നാലോ, വർദ്ധിച്ചാലോ, മുന്നറിയിപ്പ് ലക്ഷണങ്ങൾ കണ്ടാലോ ഡോക്ടറെ കാണുക.",
+                "kn": "ಲಕ್ಷಣಗಳು 2–3 ದಿನಗಳಿಗಿಂತ ಹೆಚ್ಚು ಮುಂದುವರಿದರೆ, ಹೆಚ್ಚಾದರೆ ಅಥವಾ ಎಚ್ಚರಿಕೆ ಚಿಹ್ನೆಗಳು ಕಂಡರೆ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
+            }
+            expandables.append({"title": "When to visit a doctor", "content": when_map.get(resolved_lang, when_map["en"])})
         else:
             if "causes" in intents:
                 causes = data.get("causes") or data["description"]
@@ -498,13 +598,20 @@ class PublicHealthNLPEngine:
                 items = "\n".join(f"- {item}" for item in data["warning_signs"])
                 sections.append(f"**{labels['warning']}**\n{items}")
             if not sections:
-                sections.append(f"**{labels['about'].format(name=name)}**\n{data['overview'] or data['description']}")
+                sections.append(_first_sentences(data.get("overview") or data["description"], count=2))
+            # Offer non-requested facets as collapsed expandable cards
+            if "symptoms" not in intents and data.get("symptoms"):
+                expandables.append({"title": labels["symptoms"].format(name=name), "items": data["symptoms"][:5]})
+            if "prevention" not in intents and data.get("prevention"):
+                expandables.append({"title": labels["prevention"].format(name=name), "items": data["prevention"][:5]})
+            if "warning_signs" not in intents and data.get("warning_signs"):
+                expandables.append({"title": labels["warning"], "items": data["warning_signs"][:4]})
 
         sources = [
             {"title": s.name, "name": s.name, "url": s.url}
             for s in disease.sources
         ]
-        return "\n\n".join(sections), sources, resolved_lang, is_translated
+        return "\n\n".join(sections), sources, resolved_lang, is_translated, expandables
 
     def _build_context_text(self, ranked_items: list[tuple[float, IndexedDocument]], target_lang: str) -> tuple[str, list[dict[str, str]]]:
         chunks: list[str] = []
@@ -614,6 +721,9 @@ class PublicHealthNLPEngine:
         context_text, ctx_sources = self._build_context_text(ranked_items, lang)
 
         if not ranked_items:
+            gen_ans = _format_general_health_answer(query, lang)
+            if gen_ans is not None:
+                return gen_ans
             return {
                 "reply": labels["unknown"],
                 "confidence": float(scores[ranked_indices[0]]) if len(ranked_indices) else 0.0,
@@ -624,6 +734,7 @@ class PublicHealthNLPEngine:
                 "reply_language": lang,
                 "translated": True,
                 "needs_llm": True,
+                "expandable_sections": [],
             }
 
         top_score, top_doc = ranked_items[0]
@@ -632,7 +743,7 @@ class PublicHealthNLPEngine:
         if kw_disease_id is not None and (top_doc.doc_type == "disease" or top_score < 0.78):
             disease = db.session.get(Disease, kw_disease_id)
             if disease:
-                reply, sources, reply_lang, translated = self._format_disease_reply(disease, intents, lang)
+                reply, sources, reply_lang, translated, expandables = self._format_disease_reply(disease, intents, lang)
                 # Ensure confidence reflects a direct, clear match when keyword matched
                 confidence = min(1.0, max(top_score, 0.72 if intents else 0.64))
                 return {
@@ -646,7 +757,14 @@ class PublicHealthNLPEngine:
                     "reply_language": reply_lang,
                     "translated": translated,
                     "needs_llm": False,
+                    "expandable_sections": expandables,
                 }
+
+        # Check curated concise general health answers before low-score FAQ/info fallback
+        if top_score < 0.50:
+            gen_ans = _format_general_health_answer(query, lang)
+            if gen_ans is not None:
+                return gen_ans
 
         if top_doc.doc_type == "faq" and top_score >= 0.34:
             faq = db.session.get(FAQ, top_doc.doc_id)
@@ -667,12 +785,13 @@ class PublicHealthNLPEngine:
                     "reply_language": faq.language,
                     "translated": faq.language == lang,
                     "needs_llm": top_score < 0.58,
+                    "expandable_sections": [],
                 }
 
         if top_doc.doc_type == "disease":
             disease = db.session.get(Disease, top_doc.disease_id)
             if disease:
-                reply, sources, reply_lang, translated = self._format_disease_reply(disease, intents, lang)
+                reply, sources, reply_lang, translated, expandables = self._format_disease_reply(disease, intents, lang)
                 return {
                     "reply": reply,
                     "confidence": round(min(1.0, top_score), 3),
@@ -684,6 +803,7 @@ class PublicHealthNLPEngine:
                     "reply_language": reply_lang,
                     "translated": translated,
                     "needs_llm": top_score < 0.58,
+                    "expandable_sections": expandables,
                 }
 
         if top_doc.doc_type == "health_info":

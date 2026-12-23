@@ -52,7 +52,17 @@ def _validate_chat_input():
     if not ok_sid:
         return None, json_error(sid_or_err, 400)
 
-    return (message, lang_or_err, sid_or_err), None
+    lat, lon = None, None
+    if data.get("lat") is not None and data.get("lon") is not None:
+        try:
+            lat = float(data["lat"])
+            lon = float(data["lon"])
+        except (TypeError, ValueError):
+            return None, json_error("Latitude and longitude must be valid numbers.", 400)
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return None, json_error("Latitude or longitude is out of valid range.", 400)
+
+    return (message, lang_or_err, sid_or_err, lat, lon), None
 
 
 @chat_bp.post("/api/chat")
@@ -62,7 +72,7 @@ def chat():
     parsed, err = _validate_chat_input()
     if err is not None:
         return err
-    message, lang_code, session_id = parsed
+    message, lang_code, session_id, lat, lon = parsed
     user = get_current_user()
 
     try:
@@ -71,6 +81,8 @@ def chat():
             requested_language=lang_code,
             session_id=session_id,
             user=user,
+            lat=lat,
+            lon=lon,
         )
         return jsonify(result)
     except SessionAccessError as exc:
@@ -89,7 +101,7 @@ def chat_stream():
     parsed, err = _validate_chat_input()
     if err is not None:
         return err
-    message, lang_code, session_id = parsed
+    message, lang_code, session_id, lat, lon = parsed
     user = get_current_user()
 
     def generate():
@@ -99,6 +111,8 @@ def chat_stream():
                 requested_language=lang_code,
                 session_id=session_id,
                 user=user,
+                lat=lat,
+                lon=lon,
             ):
                 ev = item["event"]
                 payload = json.dumps(item["data"], ensure_ascii=False)

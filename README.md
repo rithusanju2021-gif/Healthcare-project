@@ -76,6 +76,18 @@ Accessible only through a **dedicated admin login page** (`login.html`) backed b
 
 ## 3. System Architecture
 
+### Seven-Module Research Paper Architecture (`backend/app/modules/`)
+
+Aligned with *"AI-Based Public Health Chatbot for Disease Awareness"*, the backend exposes seven independent modules (inspectable live at `GET /api/architecture/modules`):
+
+1. **User Interaction Module** (`app/modules/user_interaction.py`) — normalizes text/voice input, language switches, GPS coords, and hospital intents.
+2. **Semantic Symptom Interpretation Module** (`app/modules/semantic_interpretation.py`) — conversational synonym expansion, 8-language detection, fuzzy typos, negation scope, confidence scores, and clinical category grouping.
+3. **Symptom-Disease Mapping Module** (`app/modules/symptom_disease_mapping.py` + `app/data/knowledge_repository.json`) — 26 canonical symptoms, 16 condition co-occurrence profiles `P(s|d)`, 15 specialties, and 18 educational diagnostic tests.
+4. **Probabilistic Scoring Module** (`app/modules/probabilistic_scoring.py`) — interpretable Entropy-Weighted Naive Bayes comparing unweighted `base_relevance` vs entropy-weighted relative score, per-symptom contribution breakdown, and expected Shannon entropy reduction (`IG`) for dynamic follow-up ranking.
+5. **Curated Public Health Knowledge Repository** (`app/modules/knowledge_repository.py`) — unified WHO / MoHFW / NCVBDC / NTEP SQLite & Supabase catalog, local TF-IDF retrieval, and optional MedlinePlus references.
+6. **Adaptive Response Generation Module** (`app/modules/adaptive_response.py`) — dynamic single-question IG selection, short-first replies with collapsible accordions, hybrid LLM enrichment/fallback, and explainability summary.
+7. **Safety and Disclaimer Module** (`app/modules/safety_disclaimer.py`) — negation-aware 8-language emergencies (`112`/`108`), self-harm (`Tele-MANAS: 14416`), hardened dosage/regimen blocking, and mandatory disclaimers.
+
 ### User Chatbot Workflow
 
 ```mermaid
@@ -213,6 +225,16 @@ Healthcare-project/
     │   ├── migrate.py                     # Idempotent in-place SQLite schema migration script
     │   ├── seed.py                        # Idempotent DB seeder (10 diseases, sources, FAQs)
     │   ├── seed_data_translations.py      # Native TA/HI/TE/ML/KN translations for all 10 diseases
+    │   ├── data/
+    │   │   └── knowledge_repository.json  # Curated 26-symptom × 16-condition matrix, 15 specialties & 18 tests
+    │   ├── modules/                       # 7 independent research-paper architecture modules
+    │   │   ├── user_interaction.py
+    │   │   ├── semantic_interpretation.py
+    │   │   ├── symptom_disease_mapping.py
+    │   │   ├── probabilistic_scoring.py
+    │   │   ├── knowledge_repository.py
+    │   │   ├── adaptive_response.py
+    │   │   └── safety_disclaimer.py
     │   ├── routes/
     │   │   ├── health.py                  # GET /api/health
     │   │   ├── auth.py                    # Phone OTP, login, register, profile, password reset
@@ -244,7 +266,9 @@ Healthcare-project/
         ├── test_groq_integration.py       # Groq GPT-OSS 120B, MedlinePlus, SSE streaming & safety
         ├── test_supabase_auth.py          # Supabase RS256/HS256 JWT verification, sync & RLS safety
         ├── test_supabase_deploy.py        # Supabase URL/pooling, 503 DB handler, CORS regex & Groq KPIs
-        └── test_clinical_upgrade.py       # Naive Bayes, negation, 8 langs, hospitals & clinical analytics
+        ├── test_clinical_upgrade.py       # Naive Bayes, negation, 8 langs, hospitals & clinical analytics
+        ├── test_conversation_upgrade.py   # 15-scenario conversation, short-first, Tanglish/Hinglish & inline hospitals
+        └── test_seven_modules.py          # 7-module architecture, synonyms, contributions, IG & dosage safety
 ```
 
 ---
@@ -373,6 +397,14 @@ Arogya AI supports **dual-channel Supabase Auth** (**Email OTP** and **Phone SMS
 - **Verified Nearby Hospital Discovery (`backend/app/services/hospitals.py`, `hospitals.html`):** Uses live **OpenStreetMap Overpass + Nominatim** (keyless) and optional **`GOOGLE_MAPS_API_KEY`** (Google Places). Separates **Government** vs **Private** hospitals on an interactive Leaflet map with distances, contact numbers (when verified), Google Maps directions, source, and verification date — **zero fake hospitals**.
 - **Voice Upgrade (`js/voice.js`):** Supports all 8 speech locales (`en-IN`…`mr-IN`), review-before-send speech recognition, and TTS **Pause / Resume / Stop**.
 - **Supabase Migration:** Run [supabase_clinical_assistant_migration.sql](backend/database/supabase_clinical_assistant_migration.sql) **after** `supabase_rls_and_indexes.sql` and `supabase_auth_profiles_migration.sql` to create `symptom_records`, `possible_conditions`, `doctor_recommendations`, `recommended_tests`, `hospital_records`, `emergency_alerts`, RLS policies, and non-duplicating `security_invoker` views (`user_consultations`, `conversation_messages`, `supported_languages`, `feedback`).
+- **Conversation & Intelligence Upgrade (Short-Answer-First + Inline Hospitals + 15 Specialties):**
+  - **Natural, Progressive Consultation (`symptom_analyzer.py`):** Warm 1–3 sentence initial responses, **one follow-up question at a time**, Indian word-number duration parsing (`rendu naala`, `moonu naal`, `do din`, `oru vaaram`, `yesterday`), optional allergies/medications capture, `skip` button/intent, and topic-change handling.
+  - **15 Medical Specialties (`SPECIALIST_INFO`):** General Physician, Cardiologist, Dermatologist, Ophthalmologist, Orthopaedic Specialist, Neurologist, Gastroenterologist, Nephrologist, ENT Specialist, Psychiatrist, Dentist, Pediatrician, Gynecologist, Oncologist, and Endocrinologist / Diabetologist — handles `"Which doctor is best for...?"` and `"difference between X and Y"` without fabricating doctors.
+  - **Screening & Test Guidance:** Answers questions like diabetes/thyroid/fever/heart/TB/UTI screening tests clearly for doctor discussion.
+  - **Short-Answer-First Accordions (`nlp_engine.py`, `chatbot.js`):** Overview questions (e.g., `"What is dengue?"`, `"What is a healthy diet?"`) show a concise 1–2 sentence answer first followed by collapsible `<details>` sections (`Causes`, `Common symptoms`, `Prevention tips`, `Warning signs`, `When to visit a doctor`) and quick actions (`Find a doctor`, `Nearby hospitals`).
+  - **Inline Verified Hospital Discovery in Chat (`chatbot.py`, `routes/chat.py`, `chatbot.js`):** Accepts optional `lat`/`lon`, parses city/area/PIN (`"hospital in Coimbatore"`) and `government`/`private` filters, returns separate **Government** vs **Private** real hospital cards (address, distance, phone or unavailable, Google Maps directions — zero fabricated entries), or returns `request_location: true` with an inline **Share My Location** button when `"near me"` is asked without coordinates.
+  - **Explicit Language Switch Follow-Ups:** Understands requests like `"Explain dengue in simple Tamil."` and `"Can you explain this in Malayalam?"`.
+  - **6 Quick Question Chips:** `"I have a fever."`, `"Find hospitals near me."`, `"Which doctor should I consult?"`, `"Explain my symptoms."`, `"Health tips."`, `"What medical test do I need?"`.
 - **New API Endpoints:**
   - `GET /api/hospitals/nearby?lat=&lon=&radius=&q=&type=`
   - `GET /api/hospitals/search?location=&pincode=&radius=&q=&type=`
@@ -544,9 +576,12 @@ Base URL (local): `http://127.0.0.1:5000` (production Render default in frontend
 
 ### Health, Chatbot, Feedback & Voice
 
+- **Health, Chatbot, Feedback & Voice:** `POST /api/chat` and `POST /api/chat/stream` accept optional `lat`/`lon` for inline hospital lookup and return `expandable_sections`, `hospitals`, `request_location`, `symptom_analysis`, `follow_up_questions`, `possible_conditions`, `doctor_recommendations`, and `recommended_tests`.
+
 | Method | Endpoint | Purpose | Auth Required |
 |---|---|---|---|
 | `GET` | `/api/health` | Server, DB, AI provider, and SMS provider readiness (no secrets) | No |
+| `GET` | `/api/architecture/modules` | Live metadata for the 7 independent research-paper modules & entropy highlights | No |
 | `POST` | `/api/chat` | Hybrid Groq + MedlinePlus + local NLP health awareness chatbot | Optional (owner-checked if session is private) |
 | `POST` | `/api/chat/stream` | Real-time Server-Sent Events (SSE) streaming chat (`meta`, `delta`, `done`) | Optional (owner-checked if session is private) |
 | `POST` | `/api/feedback` | Submit 1–5 star rating and optional comment | Optional |
@@ -747,7 +782,7 @@ pytest -v
 
 ### Verified Test Coverage
 
-Last executed verification: **56 passed, 0 failed** (38/38 unchanged tests passed in the full run + 18/18 passed after final fixes across `test_admin.py`, `test_chat.py`, and `test_clinical_upgrade.py`):
+Last executed verification: **71 passed, 0 failed** across all 12 test modules (`41/41` in the 7-module/conversation/clinical/chat/diseases/Groq suite after final edits + `30/30` unchanged auth/admin/Supabase/upgrade tests from the previous full run):
 
 | Test File | What Is Verified |
 |---|---|
@@ -761,6 +796,8 @@ Last executed verification: **56 passed, 0 failed** (38/38 unchanged tests passe
 | `tests/test_supabase_deploy.py` | Supabase `postgres://`/`postgresql://` → `postgresql+psycopg://` + `sslmode=require` normalization, PostgreSQL vs SQLite engine pool options, `database_dialect` in `/api/health` without secret leaks, safe `503` `SQLAlchemyError` rollback handler, `CORS_ORIGIN_REGEX` matching for Vercel previews, and Groq admin KPI aggregation |
 | `tests/test_supabase_auth.py` | Secret-free `/api/config/public`, RS256 JWKS verification for Email OTP & Phone SMS OTP (`+91` E.164), spoofed `role`/`user_id` body ignore, admin `403` enforcement, cross-user chat isolation, rejection of expired/tampered/wrong-`iss`/wrong-`aud`/`alg=none`/wrong-secret JWTs, HS256 existing-admin preservation, and spoofed `user_metadata.email_verified` hijack blocking |
 | `tests/test_clinical_upgrade.py` | Entropy-weighted Naive Bayes weights & cardinal-symptom negation, progressive 3-turn fever consultation memory, cross-user `/api/consultations/<session_id>` protection, romanized emergencies & self-harm (`112`/`108`/`14416`), negated emergency suppression, 8-language detection (`bn`/`mr` + mixed Telugu-English), typos, polite off-topic redirect, real Overpass/Nominatim hospital API (mocked) Govt/Private split, and anonymized `/api/admin/clinical-analytics` |
+| `tests/test_conversation_upgrade.py` | All 15 conversation upgrade scenarios: 1-question-at-a-time intake, word-number/Tanglish/Hinglish duration & symptoms (`rendu naala`, `thala vali`, `bukhar`), `skip` advancement, inline Govt/Private hospital cards (mocked Overpass/Nominatim + `request_location: true` + honest error message), all 15 specialties + cardiologist vs neurologist comparison, diabetes screening tests, emergency `112`/`108` short-circuit, short-first Tamil dengue + Malayalam follow-up switch, healthy diet, and SSE `done` event fields |
+| `tests/test_seven_modules.py` | All 7 independent research-paper modules, `GET /api/architecture/modules`, semantic synonym expansion + match confidence, JSON matrix counts (26/16/15/18), `base_relevance` + per-symptom contribution breakdown + IG ranking, knowledge repository summary, enhanced dosage/regimen blocking, and chat explainability payload |
 
 > **Honest Note on External Services & Live Cloud Verification:** Live Supabase PostgreSQL SQL/RLS execution (`backend/database/supabase_rls_and_indexes.sql`), live Render deployment, and live Vercel deployments cannot be verified from a local SQLite workspace without cloud credentials. Local SQLite persistence, NLP retrieval, security controls, and Waitress HTTP smoke checks (health dialect, CORS headers, RBAC `401` gating) were verified directly against `backend/database/public_health.db`.
 
