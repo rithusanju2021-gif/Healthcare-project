@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import sys
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.config import LEGACY_BACKEND_ROOT, get_settings
+from app.config import get_settings
 from app.database import get_db
 from app.models import (
     DoctorProfile,
@@ -53,6 +52,16 @@ def _serialize_hospital(h: HospitalProfile, db: Session) -> dict:
     }
 
 
+@router.get("/reverse-geocode")
+def reverse_geo(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+):
+    settings = get_settings()
+    label = hosp_svc.reverse_geocode(lat, lon, timeout=min(10.0, settings.hospitals_timeout_seconds))
+    return {"success": True, "label": label}
+
+
 @router.get("/nearby")
 def nearby(
     lat: float = Query(..., ge=-90, le=90),
@@ -67,7 +76,8 @@ def nearby(
             lat, lon, radius_m=radius, query=q, facility_type=type,
             config={"HOSPITALS_TIMEOUT_SECONDS": settings.hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": settings.google_maps_api_key},
         )
-        return {"success": True, **res}
+        label = hosp_svc.reverse_geocode(lat, lon, timeout=min(6.0, settings.hospitals_timeout_seconds))
+        return {"success": True, "resolved_location": label, **res}
     except hosp_svc.HospitalServiceError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
 

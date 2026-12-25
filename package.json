@@ -1,0 +1,12 @@
+{
+  "name": "arogya-ai-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Arogya AI Smart Healthcare Platform — React + Vite frontend with FastAPI backend",
+  "scripts": {
+    "install:frontend": "npm --prefix frontend-vite install",
+    "dev": "npm --prefix frontend-vite run dev",
+    "build": "npm --prefix frontend-vite run build",
+    "preview": "npm --prefix frontend-vite run preview"
+  }
+}

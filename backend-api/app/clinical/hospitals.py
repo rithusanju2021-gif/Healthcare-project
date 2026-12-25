@@ -23,6 +23,7 @@ OVERPASS_URLS = (
     "https://overpass.kumi.systems/api/interpreter",
 )
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 GOOGLE_PLACES_URL = "https://places.googleapis.com/v1/places:searchNearby"
 USER_AGENT = "ArogyaAI-PublicHealth/2.0 (verified hospital lookup)"
 
@@ -105,6 +106,30 @@ def geocode_location(query: str, timeout: float = 10.0) -> tuple[float, float, s
     if not items:
         raise HospitalServiceError(f"Could not find location '{q}'. Try a nearby city name or 6-digit PIN code.", 404)
     return float(items[0]["lat"]), float(items[0]["lon"]), str(items[0].get("display_name") or q)
+
+
+def reverse_geocode(lat: float, lon: float, timeout: float = 10.0) -> str:
+    """Resolve GPS latitude/longitude into a human-readable area/city label (never stored server-side)."""
+    try:
+        resp = requests.get(
+            NOMINATIM_REVERSE_URL,
+            params={"lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "format": "json", "zoom": "14"},
+            timeout=timeout,
+            headers={"User-Agent": USER_AGENT},
+        )
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception:
+        return f"Near {lat:.3f}, {lon:.3f}"
+
+    addr = data.get("address") or {}
+    parts = [
+        addr.get("suburb") or addr.get("neighbourhood") or addr.get("quarter"),
+        addr.get("city") or addr.get("town") or addr.get("village") or addr.get("county"),
+        addr.get("state"),
+    ]
+    label = ", ".join(str(p).strip() for p in parts if p)
+    return label or str(data.get("display_name") or f"Near {lat:.3f}, {lon:.3f}")
 
 
 def _fetch_google_places(lat: float, lon: float, radius_m: int, api_key: str, timeout: float) -> list[dict[str, Any]]:

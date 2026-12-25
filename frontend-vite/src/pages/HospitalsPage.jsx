@@ -1,10 +1,20 @@
 import { useState } from "react";
-import { Clock, ExternalLink, MapPin, Navigation, Phone, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { Clock, ExternalLink, Navigation, Phone, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
 import { HospitalCard } from "../components/HospitalCard";
+import { LocationSelector } from "../components/LocationSelector";
 import { useLanguage } from "../context/LanguageContext";
 import { useGeolocation } from "../hooks/useGeolocation";
 import { apiRequest } from "../services/api";
+import {
+  clearLocationSession,
+  getLastResolvedLabel,
+  getLocationPreference,
+  getSavedManualLocation,
+  saveLastResolvedLabel,
+  saveManualLocation,
+  setLocationPreference,
+} from "../utils/locationPrefs";
 
 const FILTER_OPTIONS = [
   ["all", "All Hospitals"],
@@ -16,14 +26,16 @@ const FILTER_OPTIONS = [
 ];
 
 export function HospitalsPage() {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
   const { locating, getPosition } = useGeolocation();
 
-  const [location, setLocation] = useState("");
+  const savedPref = getLocationPreference();
+  const [showPermissionPrompt, setShowPermissionPrompt] = useState(savedPref !== "not_now" && savedPref !== "manual");
+  const [location, setLocation] = useState(() => getSavedManualLocation());
   const [ftype, setFtype] = useState("all");
   const [radius, setRadius] = useState(8000);
   const [coords, setCoords] = useState(null);
-  const [resolvedLabel, setResolvedLabel] = useState("");
+  const [resolvedLabel, setResolvedLabel] = useState(() => getLastResolvedLabel());
   const [source, setSource] = useState("");
 
   const [gov, setGov] = useState([]);
@@ -33,7 +45,6 @@ export function HospitalsPage() {
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [showPermHint, setShowPermHint] = useState(false);
 
   const runSearch = async (url, labelOverride = "") => {
     setBusy(true);
@@ -45,8 +56,11 @@ export function HospitalsPage() {
       setPvt(r.private_hospitals || []);
       setOther(r.unclassified_hospitals || []);
       setSource(r.source || "Verified Portal");
-      if (r.resolved_location) setResolvedLabel(r.resolved_location);
-      else if (labelOverride) setResolvedLabel(labelOverride);
+      const areaLabel = r.resolved_location || labelOverride;
+      if (areaLabel) {
+        setResolvedLabel(areaLabel);
+        saveLastResolvedLabel(areaLabel);
+      }
       if (r.center) setCoords(r.center);
     } catch (ex) {
       setErr(ex.message || "Unable to fetch nearby hospitals right now. Please try again.");
@@ -67,23 +81,38 @@ export function HospitalsPage() {
       }
       return;
     }
+    setLocationPreference("manual");
+    saveManualLocation(q);
+    setShowPermissionPrompt(false);
     runSearch(`/api/hospitals/search?location=${encodeURIComponent(q)}&radius=${radius}&type=${filterOverride}`);
   };
 
-  const handleGps = async () => {
+  const handleAllowLocation = async () => {
     setErr("");
-    setShowPermHint(true);
     try {
+      // Request GPS strictly AFTER explicit user click!
       const pos = await getPosition();
+      setLocationPreference("gps_allowed");
+      setShowPermissionPrompt(false);
       setCoords(pos);
       setLocation("");
-      await runSearch(
-        `/api/hospitals/nearby?lat=${pos.lat}&lon=${pos.lon}&radius=${radius}&type=${ftype}`,
-        `Current GPS Location (${pos.lat.toFixed(3)}, ${pos.lon.toFixed(3)})`
-      );
+      await runSearch(`/api/hospitals/nearby?lat=${pos.lat}&lon=${pos.lon}&radius=${radius}&type=${ftype}`);
     } catch (ex) {
-      setErr(ex.message || "Location permission denied. Enter your city, area, or 6-digit PIN code below.");
+      setErr(ex.message);
+      setShowPermissionPrompt(false);
+      setTimeout(() => document.getElementById("manual-location-input")?.focus(), 50);
     }
+  };
+
+  const handleEnterManual = () => {
+    setLocationPreference("manual");
+    setShowPermissionPrompt(false);
+    setTimeout(() => document.getElementById("manual-location-input")?.focus(), 50);
+  };
+
+  const handleNotNow = () => {
+    setLocationPreference("not_now");
+    setShowPermissionPrompt(false);
   };
 
   const applyFilter = (nextType) => {
@@ -95,16 +124,28 @@ export function HospitalsPage() {
     }
   };
 
+  const handleChangeLocation = () => {
+    setCoords(null);
+    setResolvedLabel("");
+    setLocation("");
+    setGov([]);
+    setPvt([]);
+    setOther([]);
+    setSearched(false);
+    setShowPermissionPrompt(true);
+    clearLocationSession();
+  };
+
   const totalCount = gov.length + pvt.length + other.length;
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg" dir={dir}>
       <div className="card stack">
         <div className="between">
           <div>
             <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{t("hospitals")}</h1>
             <p style={{ margin: ".2rem 0 0", fontSize: ".88rem", color: "var(--muted)" }}>
-              Real nearby hospitals sorted by distance — zero invented addresses or phone numbers.
+              Real nearby hospitals sorted by distance — zero invented addresses, distances, or phone numbers.
             </p>
           </div>
           {source && (
@@ -114,44 +155,22 @@ export function HospitalsPage() {
           )}
         </div>
 
-        <form onSubmit={handleManualSearch} className="row" style={{ gap: ".5rem" }}>
-          <div style={{ position: "relative", flex: 1, minWidth: 220 }}>
-            <Search size={16} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} aria-hidden="true" />
-            <input
-              className="input"
-              style={{ paddingLeft: 38 }}
-              placeholder="City, area, landmark, or 6-digit PIN code"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-            />
-          </div>
-          <select className="select" style={{ width: "auto" }} aria-label="Search radius" value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
-            <option value={3000}>3 km</option>
-            <option value={8000}>8 km</option>
-            <option value={15000}>15 km</option>
-            <option value={25000}>25 km</option>
-          </select>
-          <button type="submit" className="btn btn-primary" disabled={busy || (!location.trim() && !coords)}>
-            Search
-          </button>
-          <button type="button" className="btn btn-secondary" disabled={busy || locating} onClick={handleGps}>
-            <MapPin size={16} aria-hidden="true" /> {locating ? "Locating…" : "Use My Location"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={() => runSearch(`/api/hospitals/verified?city=${encodeURIComponent(location)}&facility_type=${ftype}`, "Verified Partner Directory")}
-          >
-            Verified Directory
-          </button>
-        </form>
-
-        {showPermHint && !coords && !err && (
-          <div className="alert" style={{ background: "var(--primary-soft)", borderColor: "#BFDBFE", fontSize: ".82rem" }}>
-            Your browser will ask for location access solely to find real hospitals near your coordinates. We never store your GPS location.
-          </div>
-        )}
+        <LocationSelector
+          showPermissionPrompt={showPermissionPrompt}
+          locating={locating}
+          busy={busy}
+          location={location}
+          radius={radius}
+          onLocationChange={setLocation}
+          onRadiusChange={setRadius}
+          onAllowLocation={handleAllowLocation}
+          onEnterManual={handleEnterManual}
+          onNotNow={handleNotNow}
+          onSubmitManual={handleManualSearch}
+          onVerifiedDirectory={() =>
+            runSearch(`/api/hospitals/verified?city=${encodeURIComponent(location)}&facility_type=${ftype}`, "Verified Partner Directory")
+          }
+        />
 
         <div className="row" role="group" aria-label="Hospital filters" style={{ gap: ".4rem" }}>
           {FILTER_OPTIONS.map(([val, label]) => (
@@ -168,19 +187,11 @@ export function HospitalsPage() {
 
         {resolvedLabel && (
           <div className="between" style={{ fontSize: ".82rem", color: "var(--text-soft)", borderTop: "1px solid var(--border)", paddingTop: ".55rem" }}>
-            <span><strong>Showing results near:</strong> {resolvedLabel} ({totalCount} found)</span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setCoords(null);
-                setResolvedLabel("");
-                setGov([]);
-                setPvt([]);
-                setOther([]);
-                setSearched(false);
-              }}
-            >
+            <span>
+              <strong>Active location:</strong> {resolvedLabel}
+              {searched ? ` (${totalCount} found)` : ""}
+            </span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleChangeLocation}>
               <RefreshCw size={13} aria-hidden="true" /> Change Location
             </button>
           </div>
@@ -189,14 +200,13 @@ export function HospitalsPage() {
         {err && (
           <div className="alert alert-error between">
             <span>{err}</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => (coords ? handleGps() : handleManualSearch())}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => (coords ? handleAllowLocation() : handleManualSearch())}>
               Retry
             </button>
           </div>
         )}
       </div>
 
-      {/* Loading Skeletons */}
       {busy && (
         <div className="grid-2">
           {[1, 2, 3, 4].map((n) => (
@@ -204,7 +214,10 @@ export function HospitalsPage() {
               <div className="skeleton" style={{ height: 20, width: "68%" }} />
               <div className="skeleton" style={{ height: 14, width: "90%" }} />
               <div className="skeleton" style={{ height: 14, width: "45%" }} />
-              <div className="row"><div className="skeleton" style={{ height: 32, width: 96 }} /><div className="skeleton" style={{ height: 32, width: 110 }} /></div>
+              <div className="row">
+                <div className="skeleton" style={{ height: 32, width: 96 }} />
+                <div className="skeleton" style={{ height: 32, width: 110 }} />
+              </div>
             </div>
           ))}
         </div>
@@ -213,7 +226,7 @@ export function HospitalsPage() {
       {searched && !busy && !err && totalCount === 0 && (
         <EmptyState
           title="No matching hospitals found"
-          description="Try widening the radius (e.g., 15 km or 25 km), choosing 'All Hospitals', or entering a nearby major city or 6-digit PIN code."
+          description="Try widening the radius (15 km or 25 km), choosing 'All Hospitals', or searching a nearby city or 6-digit PIN code."
         />
       )}
 
@@ -221,9 +234,7 @@ export function HospitalsPage() {
         <section className="stack">
           <h2 style={{ fontSize: "1.15rem", color: "var(--success)", margin: 0 }}>Government Hospitals ({gov.length})</h2>
           <div className="grid-2">
-            {gov.map((h) => (
-              <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />
-            ))}
+            {gov.map((h) => <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />)}
           </div>
         </section>
       )}
@@ -232,9 +243,7 @@ export function HospitalsPage() {
         <section className="stack">
           <h2 style={{ fontSize: "1.15rem", color: "var(--primary)", margin: 0 }}>Private Hospitals ({pvt.length})</h2>
           <div className="grid-2">
-            {pvt.map((h) => (
-              <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />
-            ))}
+            {pvt.map((h) => <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />)}
           </div>
         </section>
       )}
@@ -246,14 +255,11 @@ export function HospitalsPage() {
             Listed in map data without verified government/private ownership tags.
           </p>
           <div className="grid-2">
-            {other.map((h) => (
-              <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />
-            ))}
+            {other.map((h) => <HospitalCard key={`${h.name}-${h.lat}-${h.lon}`} hospital={h} onViewDetails={setSelected} />)}
           </div>
         </section>
       )}
 
-      {/* Details Modal */}
       {selected && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hosp-modal-title" onClick={() => setSelected(null)}>
           <div className="card modal-card stack" onClick={(e) => e.stopPropagation()}>

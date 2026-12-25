@@ -12,10 +12,9 @@ from __future__ import annotations
 
 import logging
 import re
-import sys
 from typing import Any
 
-from app.config import LEGACY_BACKEND_ROOT, get_settings
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 

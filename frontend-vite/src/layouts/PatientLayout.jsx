@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
 export function PatientLayout({ children }) {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
   const { user } = useAuth();
 
   const desktopLinks = [
@@ -29,7 +29,7 @@ export function PatientLayout({ children }) {
   ];
 
   return (
-    <div>
+    <div dir={dir}>
       <header className="topbar">
         <div className="container topbar-inner">
           <Link to="/" className="brand">

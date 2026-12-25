@@ -103,6 +103,16 @@ CREATE TABLE IF NOT EXISTS public.saved_hospitals (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.password_reset_records (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  token_hash  VARCHAR(64) UNIQUE NOT NULL,
+  used        BOOLEAN NOT NULL DEFAULT false,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_password_reset_records_user ON public.password_reset_records (user_id);
+
 -- Enable RLS on all new private tables (backend uses server-side DB connection)
 ALTER TABLE public.user_contacts              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_roles                 ENABLE ROW LEVEL SECURITY;
@@ -113,3 +123,4 @@ ALTER TABLE public.authentication_audit_logs  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_settings             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.login_attempts             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.saved_hospitals            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.password_reset_records     ENABLE ROW LEVEL SECURITY;

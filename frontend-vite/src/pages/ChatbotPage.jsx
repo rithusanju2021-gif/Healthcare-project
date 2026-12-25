@@ -13,25 +13,21 @@ import {
   Menu,
   Mic,
   Paperclip,
-  Pause,
   Pill,
-  Play,
   Plus,
   RefreshCw,
-  RotateCcw,
   Search,
   Send,
   Sparkles,
-  Square,
   Stethoscope,
   ThumbsDown,
   ThumbsUp,
   Trash2,
   User,
-  Volume2,
   X,
 } from "lucide-react";
 import { LanguageSelector } from "../components/LanguageSelector";
+import { VoiceControls } from "../components/VoiceControls";
 import { useAuth } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -541,29 +537,15 @@ export function ChatbotPage() {
                   {m.role === "ai" && (
                     <div className="msg-actions" style={{ justifyContent: "space-between", borderTop: "1px solid rgba(226,232,240,0.7)", paddingTop: ".35rem" }}>
                       <div className="row" style={{ gap: ".2rem" }}>
-                        {!isActiveVoice ? (
-                          <button type="button" className="msg-action-btn" onClick={() => speak(m.content, msgId)} aria-label="Read aloud">
-                            <Volume2 size={13} aria-hidden="true" /> Read Aloud
-                          </button>
-                        ) : (
-                          <>
-                            {isPaused ? (
-                              <button type="button" className="msg-action-btn" onClick={resume} aria-label="Resume voice">
-                                <Play size={13} aria-hidden="true" /> Resume
-                              </button>
-                            ) : (
-                              <button type="button" className="msg-action-btn" onClick={pause} aria-label="Pause voice">
-                                <Pause size={13} aria-hidden="true" /> Pause
-                              </button>
-                            )}
-                            <button type="button" className="msg-action-btn" onClick={stop} aria-label="Stop voice">
-                              <Square size={12} aria-hidden="true" /> Stop
-                            </button>
-                          </>
-                        )}
-                        <button type="button" className="msg-action-btn" onClick={() => replay(m.content, msgId)} aria-label="Replay voice" title="Replay">
-                          <RotateCcw size={12} aria-hidden="true" />
-                        </button>
+                        <VoiceControls
+                          isActive={isActiveVoice}
+                          isPaused={isPaused}
+                          onPlay={() => speak(m.content, msgId)}
+                          onPause={pause}
+                          onResume={resume}
+                          onStop={stop}
+                          onReplay={() => replay(m.content, msgId)}
+                        />
                         <button type="button" className="msg-action-btn" onClick={() => handleCopy(m.content, idx)} aria-label="Copy response">
                           {copiedIdx === idx ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                           {copiedIdx === idx ? t("copied") : t("copy")}

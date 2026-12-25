@@ -18,8 +18,6 @@ requests>=2.32.0
 numpy>=2.0.0
 scikit-learn>=1.6.0
 groq>=0.18.0
-google-genai>=1.0.0
-openai>=1.60.0
 
 # Document parsing / optional OCR
 pypdf>=5.0.0
