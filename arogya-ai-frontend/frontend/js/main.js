@@ -154,7 +154,7 @@ const PHC = (() => {
       <div class="footer-grid">
         <div>
           <a class="brand" href="index.html"><img src="assets/icons/logo.svg" alt="" width="36" height="36"><span class="brand-name">Arogya <span>AI</span></span></a>
-          <p class="muted" style="margin-top:.8rem;max-width:34ch;font-size:.92rem">A public health awareness platform powered by verified health resources and hybrid AI in six Indian languages.</p>
+          <p class="muted" style="margin-top:.8rem;max-width:34ch;font-size:.92rem">A public health awareness platform powered by verified health resources and hybrid AI in 8 languages.</p>
         </div>
         <div>
           <h3>Explore</h3>

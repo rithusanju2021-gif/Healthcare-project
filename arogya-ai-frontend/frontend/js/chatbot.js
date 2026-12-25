@@ -149,34 +149,14 @@
     }
 
     if (Array.isArray(m.possible_conditions) && m.possible_conditions.length) {
-      const rows = m.possible_conditions.slice(0, 3).map(c => {
-        const pct = Math.round((Number(c.score) || 0) * 100);
-        const basePct = c.base_relevance !== undefined ? Math.round((Number(c.base_relevance) || 0) * 100) : null;
-        const urgCls = c.urgency_level === "urgent" ? "red" : c.urgency_level === "prompt" ? "amber" : "green";
-        const contribHtml = Array.isArray(c.symptom_contributions) && c.symptom_contributions.length
-          ? `<details class="explain-drawer"><summary>Why this ranked (Entropy Weights${basePct !== null ? ` · Base overlap: ${basePct}%` : ""})</summary>
-              <div class="contrib-list">${c.symptom_contributions.map(ct => {
-                const sym = ct.direction === "increases" ? "+" : (ct.direction === "decreases" ? "−" : "·");
-                const cls = ct.direction === "increases" ? "green" : (ct.direction === "decreases" ? "red" : "muted");
-                return `<span class="badge ${cls}" title="${esc(ct.explanation || "")}">${sym} ${esc(ct.label)} (w=${Number(ct.entropy_weight || 0).toFixed(2)}, ${esc(ct.specificity || "")})</span>`;
-              }).join(" ")}</div>
-              <div class="muted" style="font-size:.73rem;margin-top:.25rem">Distinctive symptoms carry higher information-entropy weights than common symptoms. Educational ranking only — not a diagnosis.</div>
-            </details>`
-          : "";
-        return `<div class="clinical-item">
-          <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-            <strong>${esc(c.name)}</strong>
-            <span class="badge ${urgCls}">${pct}% relative match</span>
-          </div>
-          <div class="muted" style="font-size:.82rem;margin-top:.15rem">${esc(c.rationale || "")}</div>
-          <div style="font-size:.79rem;margin-top:.2rem">
-            <strong style="color:var(--success)">Matched:</strong> ${esc((c.matching_symptoms || []).join(", ") || "—")}
-            ${(c.missing_symptoms && c.missing_symptoms.length) ? ` · <strong style="color:var(--muted)">To check:</strong> ${esc(c.missing_symptoms.join(", "))}` : ""}
-          </div>
-          ${contribHtml}
-        </div>`;
-      }).join("");
-      blocks.push(`<div class="clinical-card"><h4><i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Preliminary Possibilities (Not a Diagnosis)</h4>${rows}</div>`);
+      const topNames = m.possible_conditions.slice(0, 3).map(c => esc(c.name)).join(", ");
+      const matched = (m.possible_conditions[0].matching_symptoms || []).map(x => esc(x)).join(", ");
+      blocks.push(`<div class="clinical-card">
+        <h4><i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Assessment Summary</h4>
+        <p style="margin:0 0 .45rem;font-size:.86rem">Possible causes requiring medical evaluation: <strong>${topNames}</strong>.</p>
+        <details class="expand-card" style="margin-bottom:.35rem"><summary>Why this assessment?</summary><p style="margin:.35rem 0 0;font-size:.82rem">These possibilities overlap with the symptoms you shared${matched ? ` (${matched})` : ""}. Only a qualified doctor can confirm the cause.</p></details>
+        <details class="expand-card"><summary>When should I seek help?</summary><p style="margin:.35rem 0 0;font-size:.82rem">Arrange a doctor visit if symptoms persist beyond 2–3 days or worsen. Call <strong>112</strong> or <strong>108</strong> immediately for chest pain, breathing trouble, bleeding, or fainting.</p></details>
+      </div>`);
     }
 
     if (Array.isArray(m.doctor_recommendations) && m.doctor_recommendations.length) {
@@ -238,18 +218,9 @@
     return blocks.length ? `<div class="clinical-stack">${blocks.join("")}</div>` : "";
   }
 
-  function engineBadge(m) {
-    if (!m.engine || m.engine === "user") return "";
-    const labelMap = {
-      groq: "Groq AI",
-      gemini: "Gemini AI",
-      openai: "OpenAI",
-      nlp: "Verified Local NLP",
-      naive_bayes: "Entropy Naive Bayes",
-      hospitals: "Verified Hospital Map",
-      safety: "Safety Alert",
-    };
-    return `<span class="badge muted" style="font-size:.7rem;padding:.08rem .45rem">${esc(labelMap[m.engine] || m.engine)}</span>`;
+  function engineBadge() {
+    // Keep patient-facing chat clean — hide internal NLP/LLM/engine labels
+    return "";
   }
 
   function msgHtml(m) {

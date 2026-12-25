@@ -43,7 +43,7 @@
   </g>
   <!-- Language pill card -->
   <rect x="346" y="84" width="144" height="48" rx="14" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
-  <text x="418" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1D4ED8">6 Languages</text>
+  <text x="418" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1D4ED8">8 Languages</text>
   <!-- Safety verified card -->
   <rect x="44" y="266" width="136" height="58" rx="15" fill="#FFFFFF" stroke="#A5F3FC" stroke-width="2"/>
   <circle cx="72" cy="295" r="14" fill="#ECFEFF"/>

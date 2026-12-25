@@ -1,5 +1,12 @@
 # AI-Based Public Health Chatbot for Disease Awareness (Arogya AI)
 
+> **v2 Platform Upgrade Available (Side-by-Side):** This repository now includes:
+> - **`backend-api/` (Primary — Python FastAPI):** Pydantic v2 + SQLAlchemy 2.x + **17 modular routers** (incl. `guest.py`), Supabase PostgreSQL migrations (`001_platform_upgrade.sql` + `002_auth_guests_admin.sql`), minimal mobile-OR-email registration, alternate contact management, brute-force lockout, non-enumerating password reset, HttpOnly `arogya_session` & `arogya_guest` cookies, configurable server-side guest limits with **emergency bypass (`112`/`108`/`14416`)**, consent-gated guest-to-account transfer, separate `/api/admin/login`, anti-double-booking, private PDF/OCR report analyzer, and honest ML scaffold.
+> - **`frontend-vite/` (Recommended — React.js + Vite SPA):** 23 routes (incl. `/forgot-password` & `/admin/login`), HttpOnly cookie auth (zero `localStorage` tokens), cookie notice banner, live guest counter & consent transfer UX, full account/privacy/session settings, conversation search, saved hospitals, and a **13-section Super Admin Dashboard**, preserving all **8 languages** (`en, ta, hi, te, ml, kn, bn, mr`).
+> - **`frontend/` (Alternative — Next.js 15 + TypeScript + Tailwind CSS):** 16 routes preserved side-by-side.
+> - **v1 Baseline (Preserved Intact):** `backend/` (Flask 3.1, 71/71 tests passing), `arogya-ai-frontend/frontend/`, and `admin-dashboard/`.
+> - See [PLATFORM_DEPLOYMENT_CHECKLIST.md](PLATFORM_DEPLOYMENT_CHECKLIST.md) for deployment & Supabase migration order.
+
 A full-stack, multilingual public health awareness web application built with **Python (Flask)**, **SQLAlchemy (SQLite locally, Supabase PostgreSQL in production)**, **Scikit-learn TF-IDF NLP**, **hybrid Groq GPT-OSS 120B + MedlinePlus integration** (with Gemini/OpenAI alternatives and local NLP fallback), **phone/email OTP authentication**, and a **separate Admin Monitoring Dashboard**, ready for **Vercel + Render + Supabase** deployment.
 
 > **Medical Disclaimer:** I am an AI-based public health awareness assistant, not a medical professional. My responses are for educational purposes and should not replace professional medical advice.

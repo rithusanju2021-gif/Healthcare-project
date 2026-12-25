@@ -1,0 +1,1592 @@
+{
+  "schema_version": "1.0",
+  "title": "Arogya AI Curated Public Health Knowledge Repository",
+  "non_diagnostic_notice": "Educational public health awareness matrix only. Probability scores indicate preliminary symptom overlap, never confirmed medical diagnoses.",
+  "primary_authorities": [
+    {
+      "name": "World Health Organization (WHO)",
+      "url": "https://www.who.int/health-topics"
+    },
+    {
+      "name": "Ministry of Health and Family Welfare (MoHFW), India",
+      "url": "https://mohfw.gov.in/"
+    },
+    {
+      "name": "NCVBDC, India",
+      "url": "https://ncvbdc.mohfw.gov.in/"
+    },
+    {
+      "name": "Central TB Division (NTEP), India",
+      "url": "https://tbcindia.mohfw.gov.in/"
+    },
+    {
+      "name": "MedlinePlus (U.S. National Library of Medicine)",
+      "url": "https://medlineplus.gov/"
+    }
+  ],
+  "symptom_lexicon": {
+    "fever": {
+      "label": "Fever",
+      "category": "Infection / General",
+      "terms": [
+        "fever",
+        "high fever",
+        "fevr",
+        "fvr",
+        "temperature",
+        "pyrexia",
+        "burning up",
+        "hot body",
+        "காய்ச்சல்",
+        "காச்சல்",
+        "kaichal",
+        "kaaichal",
+        "jwaram",
+        "kaichal irukku",
+        "बुखार",
+        "तेज़ बुखार",
+        "bukhar",
+        "bukhaar",
+        "bukhar hai",
+        "taap",
+        "జ్వరం",
+        "jwaram",
+        "jwara",
+        "jwaram undi",
+        "പനി",
+        "pani",
+        "pani undu",
+        "ಜ್ವರ",
+        "jwara",
+        "jwara ide",
+        "জ্বর",
+        "jor",
+        "jwar",
+        "jor ache",
+        "ताप",
+        "taap",
+        "taap aahe"
+      ]
+    },
+    "headache": {
+      "label": "Headache",
+      "category": "Neurological / General",
+      "terms": [
+        "headache",
+        "head ache",
+        "head pain",
+        "headachee",
+        "hedache",
+        "migraine",
+        "தலைவலி",
+        "தலை வலி",
+        "thalaivali",
+        "thalai vali",
+        "thala vali",
+        "thalavali",
+        "सिरदर्द",
+        "सर दर्द",
+        "sirdard",
+        "sar dard",
+        "sir dard",
+        "sar me dard",
+        "sir me dard",
+        "తలనొప్పి",
+        "talanoppi",
+        "thalanaoppi",
+        "thalanoppi",
+        "tala noppi",
+        "തലവേദന",
+        "thalavedana",
+        "ತಲೆನೋವು",
+        "talenovu",
+        "thalenovu",
+        "মাথা ব্যথা",
+        "matha betha",
+        "डोकेदुखी",
+        "dokedukhi"
+      ]
+    },
+    "eye_pain": {
+      "label": "Pain behind the eyes",
+      "category": "Eye / Vector-borne",
+      "terms": [
+        "pain behind eyes",
+        "behind my eyes",
+        "behind the eyes",
+        "eye pain",
+        "retro orbital",
+        "eyes hurt",
+        "கண்களுக்குப் பின்னால் வலி",
+        "கண் வலி",
+        "kan vali",
+        "आँखों के पीछे दर्द",
+        "आंखों में दर्द",
+        "aankhon ke peeche dard",
+        "కళ్ళ వెనుక నొప్పి",
+        "కంటి నొప్పి",
+        "kallu noppi",
+        "കണ്ണിനു പിന്നിലെ വേദന",
+        "കണ്ണ് വേദന",
+        "ಕಣ್ಣುಗಳ ಹಿಂದೆ ನೋವು",
+        "ಕಣ್ಣು ನೋವು",
+        "চোখের পেছনে ব্যথা",
+        "চোখে ব্যথা",
+        "डोळ्यांच्या मागे दुखणे",
+        "डोळे दुखणे"
+      ]
+    },
+    "body_pain": {
+      "label": "Body & muscle pain",
+      "category": "Musculoskeletal / General",
+      "terms": [
+        "body pain",
+        "body ache",
+        "body aches",
+        "muscle pain",
+        "muscle ache",
+        "myalgia",
+        "whole body hurts",
+        "உடல் வலி",
+        "தசை வலி",
+        "udambu vali",
+        "udal vali",
+        "बदन दर्द",
+        "शरीर दर्द",
+        "मांसपेशियों में दर्द",
+        "badan dard",
+        "ఒళ్లు నొప్పులు",
+        "కండరాల నొప్పులు",
+        "ollu noppulu",
+        "ശരീരവേദന",
+        "പേശി വേദന",
+        "shareera vedana",
+        "ಮೈಕೈ ನೋವು",
+        "ಸ್ನಾಯು ನೋವು",
+        "maikai novu",
+        "গায়ে ব্যথা",
+        "শরীরে ব্যথা",
+        "अंगदुखी",
+        "शरीर दुखणे"
+      ]
+    },
+    "joint_pain": {
+      "label": "Joint pain / swelling",
+      "category": "Musculoskeletal / Vector-borne",
+      "terms": [
+        "joint pain",
+        "joint swelling",
+        "joints hurt",
+        "knee pain",
+        "arthritis",
+        "wrist pain",
+        "ankle pain",
+        "மூட்டு வலி",
+        "மூட்டு வீக்கம்",
+        "mootu vali",
+        "moottu vali",
+        "जोड़ों में दर्द",
+        "जोड़ों का दर्द",
+        "jodon me dard",
+        "కీళ్ల నొప్పులు",
+        "కీళ్ల వాపు",
+        "keella noppulu",
+        "സന്ധി വേദന",
+        "സന്ധി വീക്കം",
+        "sandhi vedana",
+        "ಕೀಲು ನೋವು",
+        "ಕೀಲು ಊತ",
+        "keelu novu",
+        "গিঁটে ব্যথা",
+        "হাঁটু ব্যথা",
+        "सांधेदुखी",
+        "गुडघेदुखी"
+      ]
+    },
+    "cough": {
+      "label": "Cough",
+      "category": "Respiratory",
+      "terms": [
+        "cough",
+        "coughing",
+        "dry cough",
+        "wet cough",
+        "persistent cough",
+        "couhg",
+        "இருமல்",
+        "irumal",
+        "खांसी",
+        "खाँसी",
+        "khansi",
+        "దగ్గు",
+        "daggu",
+        "ചുമ",
+        "chuma",
+        "ಕೆಮ್ಮು",
+        "kemmu",
+        "কাশি",
+        "kashi",
+        "खोकला",
+        "khokla"
+      ]
+    },
+    "cold_runny_nose": {
+      "label": "Cold / runny nose / sneezing",
+      "category": "Respiratory",
+      "terms": [
+        "cold",
+        "runny nose",
+        "stuffy nose",
+        "nasal congestion",
+        "sneezing",
+        "blocked nose",
+        "flu like",
+        "சளி",
+        "தும்மல்",
+        "sali",
+        "जुकाम",
+        "सर्दी",
+        "बहती नाक",
+        "zukam",
+        "sardi",
+        "జలుబు",
+        "తుమ్ములు",
+        "jalubu",
+        "ജലദോഷം",
+        "തുമ്മൽ",
+        "jaladosham",
+        "ಶೀತ",
+        "ನೆಗಡಿ",
+        "negadi",
+        "সর্দি",
+        "হাঁচি",
+        "sordi",
+        "सर्दी",
+        "शिंका"
+      ]
+    },
+    "sore_throat": {
+      "label": "Sore throat",
+      "category": "Respiratory",
+      "terms": [
+        "sore throat",
+        "throat pain",
+        "scratchy throat",
+        "pain swallowing",
+        "தொண்டை வலி",
+        "thondai vali",
+        "गले में खराश",
+        "गला दर्द",
+        "gale me dard",
+        "గొంతు నొప్పి",
+        "gonthu noppi",
+        "തൊണ്ടവേദന",
+        "thondavedana",
+        "ಗಂಟಲು ನೋವು",
+        "gantalu novu",
+        "গলা ব্যথা",
+        "gola betha",
+        "घसा दुखणे"
+      ]
+    },
+    "chills": {
+      "label": "Chills / shivering / sweating",
+      "category": "Vector-borne / Infection",
+      "terms": [
+        "chills",
+        "shivering",
+        "rigors",
+        "sweating",
+        "shaking with fever",
+        "cold shivers",
+        "குளிர்",
+        "நடுக்கம்",
+        "kulir",
+        "nadukkam",
+        "ठंड",
+        "कंपकंपी",
+        "पसीना",
+        "thand lagna",
+        "kampkampi",
+        "చలి",
+        "వణుకు",
+        "చెమటలు",
+        "chali",
+        "vanuku",
+        "വിറയൽ",
+        "വിയർപ്പ്",
+        "virayal",
+        "ಚಳಿ",
+        "ನಡುಕ",
+        "ಬೆವರು",
+        "chali",
+        "naduka",
+        "শীত",
+        "কাঁপুনি",
+        "ঘাম",
+        "थंडी वाजणे",
+        "घाम येणे"
+      ]
+    },
+    "rash": {
+      "label": "Skin rash / spots",
+      "category": "Dermatology / Viral",
+      "terms": [
+        "rash",
+        "skin rash",
+        "red spots",
+        "spots on skin",
+        "itching",
+        "itchy skin",
+        "hives",
+        "தடிப்பு",
+        "தோல் தடிப்பு",
+        "அரிப்பு",
+        "thadippu",
+        "arippu",
+        "चकत्ते",
+        "खुजली",
+        "त्वचा पर दाने",
+        "chakatte",
+        "khujli",
+        "దద్దుర్లు",
+        "దురద",
+        "daddurlu",
+        "തടിപ്പ്",
+        "ചൊറിച്ചിൽ",
+        "thadippu",
+        "ದದ್ದು",
+        "ತುರಿಕೆ",
+        "daddu",
+        "র‍্যাশ",
+        "চুলকানি",
+        "पुरळ",
+        "खाज"
+      ]
+    },
+    "blister_rash": {
+      "label": "Fluid-filled itchy blisters",
+      "category": "Dermatology / Viral",
+      "terms": [
+        "blister",
+        "blisters",
+        "chickenpox rash",
+        "fluid filled blisters",
+        "itchy blisters",
+        "pox",
+        "கொப்புளம்",
+        "கொப்புளங்கள்",
+        "சின்னம்மை",
+        "koppulam",
+        "छाले",
+        "फफोले",
+        "चेचक",
+        "chhale",
+        "బొబ్బలు",
+        "పొక్కులు",
+        "bobbalu",
+        "കുമിളകൾ",
+        "ചിക്കൻപോക്സ്",
+        "ಗುಳ್ಳೆಗಳು",
+        "ನೀರು ಗುಳ್ಳೆ",
+        "ফোস্কা",
+        "জলবসন্ত",
+        "फोड",
+        "कांजण्या"
+      ]
+    },
+    "nausea_vomiting": {
+      "label": "Nausea / vomiting",
+      "category": "Digestive",
+      "terms": [
+        "nausea",
+        "vomiting",
+        "vomit",
+        "vomitting",
+        "throwing up",
+        "puking",
+        "queasy",
+        "வாந்தி",
+        "குமட்டல்",
+        "vaanthi",
+        "vanti",
+        "kumattal",
+        "उल्टी",
+        "मतली",
+        "जी मिचलाना",
+        "ulti",
+        "matli",
+        "వాంతులు",
+        "వికారం",
+        "vanthulu",
+        "vikaram",
+        "ഛർദ്ദി",
+        "ഓക്കാനം",
+        "chardhi",
+        "okkanam",
+        "ವಾಂತಿ",
+        "ವಾಕರಿಕೆ",
+        "vaanthi",
+        "vaakarike",
+        "বমি",
+        "বমি ভাব",
+        "bomi",
+        "उलटी",
+        "मळमळ"
+      ]
+    },
+    "watery_diarrhea": {
+      "label": "Watery diarrhoea / loose motion",
+      "category": "Digestive / Water-borne",
+      "terms": [
+        "diarrhea",
+        "diarrhoea",
+        "watery diarrhea",
+        "watery diarrhoea",
+        "loose motion",
+        "loose motions",
+        "loose stool",
+        "loose stools",
+        "stomach upset",
+        "diarrea",
+        "வயிற்றுப்போக்கு",
+        "பேதி",
+        "vayitruppokku",
+        "bedhi",
+        "दस्त",
+        "पानी जैसे दस्त",
+        "dast",
+        "loose motion",
+        "విరేచనాలు",
+        "నీళ్ల విరేచనాలు",
+        "virechanalu",
+        "വയറിളക്കം",
+        "vayariilakkam",
+        "ಭೇದಿ",
+        "ನೀರು ಭೇದಿ",
+        "bhedi",
+        "ডায়রিয়া",
+        "পাতলা পায়খানা",
+        "जुलाब",
+        "पाण्यासारखे जुलाब"
+      ]
+    },
+    "stomach_pain": {
+      "label": "Stomach / abdominal pain",
+      "category": "Digestive",
+      "terms": [
+        "stomach pain",
+        "stomach ache",
+        "abdominal pain",
+        "tummy ache",
+        "tummy pain",
+        "belly pain",
+        "belly ache",
+        "cramps",
+        "gastric",
+        "acidity",
+        "வயிற்று வலி",
+        "வயிறு வலி",
+        "vayiru vali",
+        "vayitru vali",
+        "पेट दर्द",
+        "पेट में दर्द",
+        "pet dard",
+        "pet me dard",
+        "కడుపు నొప్పి",
+        "kadupu noppi",
+        "വയറുവേദന",
+        "വയർ വേദന",
+        "vayaru vedana",
+        "ಹೊಟ್ಟೆ ನೋವು",
+        "hotte novu",
+        "পেট ব্যথা",
+        "pet betha",
+        "पोटदुखी",
+        "पोटात दुखणे"
+      ]
+    },
+    "dehydration_signs": {
+      "label": "Extreme thirst / dry mouth / low urine",
+      "category": "General / Hydration",
+      "terms": [
+        "dehydration",
+        "dry mouth",
+        "very thirsty",
+        "low urine",
+        "dark urine",
+        "sunken eyes",
+        "leg cramps",
+        "நீர் வறட்சி",
+        "வாய் வறட்சி",
+        "அதிக தாகம்",
+        "निर्जलीकरण",
+        "मुंह सूखना",
+        "अधिक प्यास",
+        "డీహైడ్రేషన్",
+        "నోరు ఎండిపోవడం",
+        "అధిక దాహం",
+        "നിർജലീകരണം",
+        "വായ് വരൾച്ച",
+        "ನಿರ್ಜಲೀಕರಣ",
+        "ಬಾಯಿ ಒಣಗುವುದು",
+        "জলশূন্যতা",
+        "মুখ শুকনো",
+        "डिहायड्रेशन",
+        "तोंड कोरडे पडणे"
+      ]
+    },
+    "night_sweats_weight_loss": {
+      "label": "Night sweats / unexplained weight loss",
+      "category": "Respiratory / Systemic",
+      "terms": [
+        "night sweats",
+        "weight loss",
+        "losing weight",
+        "loss of appetite",
+        "no appetite",
+        "இரவு வியர்வை",
+        "எடை குறைதல்",
+        "பசியின்மை",
+        "रात में पसीना",
+        "वजन कम",
+        "भूख नहीं",
+        "vajan kam",
+        "రాత్రి చెమటలు",
+        "బరువు తగ్గడం",
+        "ఆకలి లేకపోవడం",
+        "രാത്രി വിയർപ്പ്",
+        "ഭാരം കുറയൽ",
+        "വിശപ്പില്ലായ്മ",
+        "ರಾತ್ರಿ ಬೆವರು",
+        "ತೂಕ ಇಳಿಕೆ",
+        "ಹಸಿವು ಇಲ್ಲ",
+        "রাতে ঘাম",
+        "ওজন কমে যাওয়া",
+        "रात्री घाम",
+        "वजन कमी होणे"
+      ]
+    },
+    "fatigue": {
+      "label": "Tiredness / weakness",
+      "category": "General",
+      "terms": [
+        "tired",
+        "tiredness",
+        "fatigue",
+        "weakness",
+        "weak",
+        "exhausted",
+        "lethargic",
+        "low energy",
+        "சோர்வு",
+        "பலவீனம்",
+        "sorvu",
+        "थकान",
+        "कमजोरी",
+        "thakan",
+        "kamzori",
+        "అలసట",
+        "బలహీనత",
+        "నీరసం",
+        "neerasam",
+        "ക്ഷീണം",
+        "തളർച്ച",
+        "ksheenam",
+        "ಆಯಾಸ",
+        "ದೌರ್ಬಲ್ಯ",
+        "aayasa",
+        "ক্লান্তি",
+        "দুর্বলতা",
+        "थकवा",
+        "अशक्तपणा"
+      ]
+    },
+    "thirst_frequent_urine": {
+      "label": "Frequent urination / excessive thirst",
+      "category": "Endocrine / Metabolic",
+      "terms": [
+        "frequent urination",
+        "peeing a lot",
+        "excessive thirst",
+        "always thirsty",
+        "high sugar",
+        "blood sugar",
+        "அடிக்கடி சிறுநீர்",
+        "அதிக தாகம்",
+        "நீரிழிவு",
+        "बार बार पेशाब",
+        "ज्यादा प्यास",
+        "शुगर",
+        "sugar",
+        "తరచుగా మూత్రవిసర్జన",
+        "అధిక దాహం",
+        "അടിക്കടി മൂത്രമൊഴിക്കൽ",
+        "ಪದೇ ಪದೇ ಮೂತ್ರ",
+        "ಸಕ್ಕರೆ",
+        "ঘন ঘন প্রস্রাব",
+        "वारंवार लघवी"
+      ]
+    },
+    "blurred_vision_dizziness": {
+      "label": "Blurred vision / dizziness",
+      "category": "Neurological / Cardiovascular",
+      "terms": [
+        "blurred vision",
+        "blurry vision",
+        "dizziness",
+        "dizzy",
+        "lightheaded",
+        "vertigo",
+        "spinning head",
+        "பார்வை மங்குதல்",
+        "தலைச்சுற்றல்",
+        "mayakkam",
+        "धुंधला दिखना",
+        "चक्कर आना",
+        "chakkar",
+        "మసక దృష్టి",
+        "తలతిరగడం",
+        "മങ്ങിയ കാഴ്ച",
+        "തലകറക്കം",
+        "ಮಸುಕಾದ ದೃಷ್ಟಿ",
+        "ತಲೆತಿರುಗುವಿಕೆ",
+        "ঝাপসা দেখা",
+        "মাথা ঘোরা",
+        "अंधुक दिसणे",
+        "चक्कर येणे"
+      ]
+    },
+    "painful_urination": {
+      "label": "Burning / pain while urinating",
+      "category": "Urinary / Renal",
+      "terms": [
+        "burning urination",
+        "painful urination",
+        "burning pee",
+        "uti",
+        "urine infection",
+        "pain when peeing",
+        "சிறுநீர் எரிச்சல்",
+        "மஞ்சள் சிறுநீர்",
+        "पेशाब में जलन",
+        "यूरिन इन्फेक्शन",
+        "మూత్రంలో మంట",
+        "മൂത്രമൊഴിക്കുമ്പോൾ എരിച്ചിൽ",
+        "ಮೂತ್ರದಲ್ಲಿ ಉರಿ",
+        "প্রস্রাবে জ্বালাপোড়া",
+        "लघवीला जळजळ"
+      ]
+    },
+    "constipation": {
+      "label": "Constipation",
+      "category": "Digestive",
+      "terms": [
+        "constipation",
+        "hard stool",
+        "unable to pass stool",
+        "மலச்சிக்கல்",
+        "कब्ज",
+        "మలబద్ధకం",
+        "മലബന്ധം",
+        "ಮಲಬದ್ಧತೆ",
+        "কোষ্ঠকাঠিন্য",
+        "बद्धकोष्ठता"
+      ]
+    },
+    "high_bp_history": {
+      "label": "Elevated blood pressure reading",
+      "category": "Cardiovascular",
+      "terms": [
+        "high blood pressure",
+        "high bp",
+        "bp is high",
+        "hypertension",
+        "bp 1",
+        "உயர் இரத்த அழுத்தம்",
+        "उच्च रक्तचाप",
+        "అధిక రక్తపోటు",
+        "ഉയർന്ന രക്തസമ്മർദ്ദം",
+        "ಅಧಿಕ ರಕ್ತದೊತ್ತಡ",
+        "উচ্চ রক্তচাপ",
+        "उच्च रक्तदाब"
+      ]
+    },
+    "eye_redness": {
+      "label": "Eye redness / irritation / discharge",
+      "category": "Eye",
+      "terms": [
+        "red eye",
+        "red eyes",
+        "pink eye",
+        "conjunctivitis",
+        "itchy eyes",
+        "watery eyes",
+        "eye strain",
+        "கண் சிவப்பு",
+        "आंख लाल",
+        "కళ్ళు ఎర్రబడటం",
+        "കണ്ണ് ചുവപ്പ്",
+        "ಕಣ್ಣು ಕೆಂಪು",
+        "চোখ লাল",
+        "डोळे लाल"
+      ]
+    },
+    "neck_weight_fatigue": {
+      "label": "Weight change / neck swelling / hair fall",
+      "category": "Endocrine / Thyroid",
+      "terms": [
+        "thyroid",
+        "neck swelling",
+        "goitre",
+        "goiter",
+        "weight gain",
+        "hair fall",
+        "feeling cold",
+        "irregular period",
+        "தைராய்டு",
+        "थायरॉइड",
+        "థైరాయిడ్",
+        "തൈറോയിഡ്",
+        "ಥೈರಾಯ್ಡ್",
+        "থাইরয়েড",
+        "थायरॉईड"
+      ]
+    },
+    "stress_anxiety": {
+      "label": "Stress / low mood / anxiety / poor sleep",
+      "category": "Mental Health",
+      "terms": [
+        "anxiety",
+        "anxious",
+        "depressed",
+        "depression",
+        "stressed",
+        "stress",
+        "sad",
+        "panic",
+        "insomnia",
+        "can't sleep",
+        "cannot sleep",
+        "மன அழுத்தம்",
+        "கவலை",
+        "तनाव",
+        "चिंता",
+        "उदासी",
+        "ఒత్తిడి",
+        "ആകുലത",
+        "ಒತ್ತಡ",
+        "মানসিক চাপ",
+        "ताण"
+      ]
+    },
+    "slow_healing": {
+      "label": "Slow-healing cuts / frequent infections",
+      "category": "Endocrine / Metabolic",
+      "terms": [
+        "slow healing",
+        "wound not healing",
+        "frequent infection",
+        "frequent infections",
+        "cuts heal slowly",
+        "புண்கள் மெதுவாக",
+        "घाव धीरे",
+        "గాయాలు నెమ్మదిగా",
+        "മുറിവുകൾ ഉണങ്ങാൻ",
+        "ಗಾಯಗಳು ನಿಧಾನವಾಗಿ"
+      ]
+    }
+  },
+  "condition_profiles": {
+    "dengue": {
+      "name": "Dengue",
+      "prior": 0.08,
+      "specialist": "General Physician",
+      "urgency": "prompt",
+      "rationale": "Spread by daytime-biting Aedes mosquitoes; sudden high fever with headache, pain behind the eyes, body/joint pain, or rash warrants prompt medical review.",
+      "symptoms": {
+        "fever": 0.94,
+        "headache": 0.85,
+        "eye_pain": 0.72,
+        "body_pain": 0.82,
+        "joint_pain": 0.7,
+        "nausea_vomiting": 0.58,
+        "rash": 0.5,
+        "fatigue": 0.78,
+        "chills": 0.25,
+        "cough": 0.1,
+        "cold_runny_nose": 0.08
+      },
+      "tests": [
+        "cbc",
+        "dengue_ns1"
+      ],
+      "key_followups": [
+        "duration",
+        "eye_pain",
+        "rash",
+        "nausea_vomiting"
+      ]
+    },
+    "malaria": {
+      "name": "Malaria",
+      "prior": 0.06,
+      "specialist": "General Physician",
+      "urgency": "prompt",
+      "rationale": "Parasitic mosquito-borne illness classically causing fever with chills, shivering, sweating, headache, and body aches.",
+      "symptoms": {
+        "fever": 0.95,
+        "chills": 0.9,
+        "headache": 0.78,
+        "body_pain": 0.65,
+        "nausea_vomiting": 0.52,
+        "fatigue": 0.8,
+        "cough": 0.1,
+        "rash": 0.06
+      },
+      "tests": [
+        "cbc",
+        "malaria_rdt"
+      ],
+      "key_followups": [
+        "duration",
+        "chills",
+        "nausea_vomiting"
+      ]
+    },
+    "chikungunya": {
+      "name": "Chikungunya",
+      "prior": 0.05,
+      "specialist": "General Physician",
+      "urgency": "prompt",
+      "rationale": "Aedes mosquito-borne viral infection marked by sudden fever and prominent, often disabling joint pain or swelling.",
+      "symptoms": {
+        "fever": 0.92,
+        "joint_pain": 0.94,
+        "body_pain": 0.78,
+        "headache": 0.65,
+        "rash": 0.45,
+        "fatigue": 0.7,
+        "eye_pain": 0.2,
+        "cough": 0.08
+      },
+      "tests": [
+        "cbc",
+        "chikungunya_pcr"
+      ],
+      "key_followups": [
+        "duration",
+        "joint_pain",
+        "rash"
+      ]
+    },
+    "typhoid": {
+      "name": "Typhoid Fever",
+      "prior": 0.06,
+      "specialist": "General Physician",
+      "urgency": "prompt",
+      "rationale": "Bacterial infection from contaminated food or water causing prolonged, gradually rising fever, weakness, stomach pain, and constipation or diarrhoea.",
+      "symptoms": {
+        "fever": 0.94,
+        "headache": 0.72,
+        "stomach_pain": 0.7,
+        "fatigue": 0.85,
+        "constipation": 0.42,
+        "watery_diarrhea": 0.38,
+        "nausea_vomiting": 0.35,
+        "cough": 0.18
+      },
+      "tests": [
+        "cbc",
+        "typhoid_test"
+      ],
+      "key_followups": [
+        "duration",
+        "stomach_pain",
+        "nausea_vomiting"
+      ]
+    },
+    "viral_fever": {
+      "name": "Viral Fever (Unspecified)",
+      "prior": 0.13,
+      "specialist": "General Physician",
+      "urgency": "routine",
+      "rationale": "A broad group of short-term viral infections causing fever, mild body aches, headache, or fatigue; persistent fever beyond 3 days needs evaluation.",
+      "symptoms": {
+        "fever": 0.9,
+        "headache": 0.6,
+        "body_pain": 0.65,
+        "fatigue": 0.75,
+        "sore_throat": 0.38,
+        "cold_runny_nose": 0.4,
+        "cough": 0.38,
+        "chills": 0.35
+      },
+      "tests": [
+        "cbc"
+      ],
+      "key_followups": [
+        "duration",
+        "headache",
+        "cough",
+        "body_pain"
+      ]
+    },
+    "influenza": {
+      "name": "Influenza (Flu)",
+      "prior": 0.09,
+      "specialist": "General Physician",
+      "urgency": "routine",
+      "rationale": "Contagious respiratory viral illness combining sudden fever, cough, sore throat, runny nose, chills, and body aches.",
+      "symptoms": {
+        "fever": 0.85,
+        "cough": 0.88,
+        "sore_throat": 0.75,
+        "cold_runny_nose": 0.72,
+        "body_pain": 0.78,
+        "headache": 0.65,
+        "chills": 0.62,
+        "fatigue": 0.82
+      },
+      "tests": [
+        "cbc",
+        "influenza_swab"
+      ],
+      "key_followups": [
+        "duration",
+        "cough",
+        "cold_runny_nose",
+        "body_pain"
+      ]
+    },
+    "common_cold": {
+      "name": "Common Cold / Upper Respiratory Infection",
+      "prior": 0.1,
+      "specialist": "General Physician",
+      "urgency": "routine",
+      "rationale": "Mild viral upper airway infection typically presenting with runny/blocked nose, sneezing, sore throat, and mild cough — usually without high fever.",
+      "symptoms": {
+        "cold_runny_nose": 0.94,
+        "sore_throat": 0.76,
+        "cough": 0.68,
+        "headache": 0.35,
+        "fatigue": 0.4,
+        "fever": 0.15,
+        "body_pain": 0.2
+      },
+      "tests": [],
+      "key_followups": [
+        "duration",
+        "fever",
+        "cough"
+      ]
+    },
+    "tuberculosis": {
+      "name": "Tuberculosis (TB)",
+      "prior": 0.04,
+      "specialist": "Pulmonologist / TB Centre",
+      "urgency": "prompt",
+      "rationale": "Airborne bacterial infection classically causing cough lasting more than 2 weeks, mild evening fever, night sweats, and unexplained weight loss.",
+      "symptoms": {
+        "cough": 0.95,
+        "night_sweats_weight_loss": 0.85,
+        "fever": 0.65,
+        "fatigue": 0.78,
+        "chills": 0.25,
+        "cold_runny_nose": 0.08
+      },
+      "tests": [
+        "chest_xray",
+        "sputum_tb"
+      ],
+      "key_followups": [
+        "duration",
+        "night_sweats_weight_loss",
+        "cough"
+      ]
+    },
+    "cholera": {
+      "name": "Cholera / Severe Acute Diarrhoea",
+      "prior": 0.04,
+      "specialist": "General Physician / Gastroenterologist",
+      "urgency": "urgent",
+      "rationale": "Water-borne infection causing profuse watery diarrhoea, vomiting, and rapid dehydration; early ORS and prompt clinical care are vital.",
+      "symptoms": {
+        "watery_diarrhea": 0.96,
+        "dehydration_signs": 0.88,
+        "nausea_vomiting": 0.78,
+        "stomach_pain": 0.45,
+        "fatigue": 0.72,
+        "fever": 0.12
+      },
+      "tests": [
+        "stool_test",
+        "electrolytes"
+      ],
+      "key_followups": [
+        "duration",
+        "dehydration_signs",
+        "nausea_vomiting"
+      ]
+    },
+    "gastroenteritis": {
+      "name": "Acute Gastroenteritis (Stomach Infection)",
+      "prior": 0.07,
+      "specialist": "Gastroenterologist",
+      "urgency": "routine",
+      "rationale": "Viral or bacterial digestive infection presenting with nausea, vomiting, stomach cramps, and loose motions.",
+      "symptoms": {
+        "watery_diarrhea": 0.82,
+        "nausea_vomiting": 0.84,
+        "stomach_pain": 0.8,
+        "fever": 0.38,
+        "dehydration_signs": 0.5,
+        "fatigue": 0.6
+      },
+      "tests": [
+        "stool_test"
+      ],
+      "key_followups": [
+        "duration",
+        "dehydration_signs",
+        "fever"
+      ]
+    },
+    "chickenpox": {
+      "name": "Chickenpox (Varicella)",
+      "prior": 0.03,
+      "specialist": "General Physician / Dermatologist",
+      "urgency": "prompt",
+      "rationale": "Highly contagious viral illness causing fever and an itchy rash that turns into fluid-filled blisters.",
+      "symptoms": {
+        "blister_rash": 0.95,
+        "rash": 0.9,
+        "fever": 0.78,
+        "fatigue": 0.65,
+        "headache": 0.48
+      },
+      "tests": [],
+      "key_followups": [
+        "duration",
+        "blister_rash",
+        "age_group"
+      ]
+    },
+    "diabetes": {
+      "name": "Diabetes Mellitus",
+      "prior": 0.07,
+      "specialist": "Endocrinologist / General Physician",
+      "urgency": "routine",
+      "rationale": "Chronic blood sugar condition often presenting with frequent urination, excessive thirst, fatigue, blurred vision, or slow-healing wounds.",
+      "symptoms": {
+        "thirst_frequent_urine": 0.9,
+        "fatigue": 0.72,
+        "blurred_vision_dizziness": 0.52,
+        "slow_healing": 0.68,
+        "night_sweats_weight_loss": 0.45
+      },
+      "tests": [
+        "fbs",
+        "hba1c",
+        "ppbs"
+      ],
+      "key_followups": [
+        "duration",
+        "thirst_frequent_urine",
+        "history"
+      ]
+    },
+    "hypertension": {
+      "name": "Hypertension (High Blood Pressure)",
+      "prior": 0.06,
+      "specialist": "Cardiologist / General Physician",
+      "urgency": "routine",
+      "rationale": "Often silent; elevated blood pressure may occasionally cause headache, dizziness, or blurred vision and warrants regular checks.",
+      "symptoms": {
+        "high_bp_history": 0.94,
+        "headache": 0.45,
+        "blurred_vision_dizziness": 0.55,
+        "fatigue": 0.3
+      },
+      "tests": [
+        "bp_check",
+        "ecg"
+      ],
+      "key_followups": [
+        "high_bp_history",
+        "blurred_vision_dizziness",
+        "history"
+      ]
+    },
+    "migraine_headache": {
+      "name": "Migraine / Tension Headache",
+      "prior": 0.08,
+      "specialist": "Neurologist / General Physician",
+      "urgency": "routine",
+      "rationale": "Non-fever headache pattern often accompanied by nausea, eye strain, dizziness, or stress triggers.",
+      "symptoms": {
+        "headache": 0.96,
+        "eye_pain": 0.58,
+        "nausea_vomiting": 0.48,
+        "blurred_vision_dizziness": 0.4,
+        "stress_anxiety": 0.42,
+        "fever": 0.04
+      },
+      "tests": [],
+      "key_followups": [
+        "duration",
+        "fever",
+        "blurred_vision_dizziness"
+      ]
+    },
+    "uti": {
+      "name": "Urinary Tract Infection (UTI)",
+      "prior": 0.04,
+      "specialist": "General Physician / Urologist",
+      "urgency": "prompt",
+      "rationale": "Bacterial urinary infection causing burning/pain during urination, frequent urination, and sometimes lower stomach discomfort or fever.",
+      "symptoms": {
+        "painful_urination": 0.95,
+        "stomach_pain": 0.45,
+        "fever": 0.38,
+        "chills": 0.22,
+        "fatigue": 0.4
+      },
+      "tests": [
+        "urine_rm"
+      ],
+      "key_followups": [
+        "duration",
+        "fever",
+        "stomach_pain"
+      ]
+    },
+    "thyroid_disorder": {
+      "name": "Thyroid Disorder (Awareness)",
+      "prior": 0.03,
+      "specialist": "Endocrinologist",
+      "urgency": "routine",
+      "rationale": "Thyroid hormone imbalance can cause persistent fatigue, unexplained weight changes, hair fall, neck swelling, or mood shifts.",
+      "symptoms": {
+        "neck_weight_fatigue": 0.92,
+        "fatigue": 0.78,
+        "stress_anxiety": 0.38,
+        "constipation": 0.3
+      },
+      "tests": [
+        "tsh",
+        "free_t4"
+      ],
+      "key_followups": [
+        "duration",
+        "neck_weight_fatigue",
+        "history"
+      ]
+    }
+  },
+  "test_catalog": {
+    "cbc": {
+      "test_name": "Complete Blood Count (CBC)",
+      "what_it_checks": "Red blood cells, white blood cells, haemoglobin, and platelets.",
+      "why_considered": "Helps doctors evaluate fever, infection patterns, dehydration, or falling platelet counts (relevant in dengue).",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "dengue_ns1": {
+      "test_name": "Dengue NS1 Antigen / IgM Antibody Test",
+      "what_it_checks": "Presence of dengue viral antigen (early days 1–5) or antibodies (later days).",
+      "why_considered": "May be ordered when high fever occurs with eye pain, rash, or severe body/joint aches.",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "malaria_rdt": {
+      "test_name": "Malaria Rapid Diagnostic Test (RDT) / Blood Smear",
+      "what_it_checks": "Malaria parasite antigens or parasites under a microscope.",
+      "why_considered": "Considered for fever accompanied by chills, shivering, and sweating, especially in malaria-risk areas.",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "chikungunya_pcr": {
+      "test_name": "Chikungunya IgM / RT-PCR Test",
+      "what_it_checks": "Chikungunya virus or antibodies during fever with severe joint swelling/pain.",
+      "why_considered": "Helps distinguish chikungunya from dengue when joint symptoms are prominent.",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "typhoid_test": {
+      "test_name": "Blood Culture (Preferred) / Enteric Fever Testing",
+      "what_it_checks": "Salmonella Typhi bacteria in the bloodstream.",
+      "why_considered": "May be evaluated for prolonged fever (several days) with stomach pain and weakness.",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "influenza_swab": {
+      "test_name": "Influenza Rapid / RT-PCR Swab (when clinically indicated)",
+      "what_it_checks": "Influenza A/B viruses from a nasal or throat swab.",
+      "why_considered": "Usually reserved for severe symptoms or higher-risk patients after doctor evaluation.",
+      "recommended_by": "General Physician",
+      "requires_evaluation": true
+    },
+    "chest_xray": {
+      "test_name": "Chest X-Ray",
+      "what_it_checks": "Lungs and airways for infection, inflammation, or TB-related changes.",
+      "why_considered": "Often considered for persistent cough (especially >2 weeks) or breathing symptoms.",
+      "recommended_by": "Pulmonologist / General Physician",
+      "requires_evaluation": true
+    },
+    "sputum_tb": {
+      "test_name": "Sputum AFB / CBNAAT (GeneXpert) Test",
+      "what_it_checks": "Tuberculosis bacteria in coughed-up sputum.",
+      "why_considered": "Core diagnostic test recommended under India's NTEP when cough lasts over 2 weeks.",
+      "recommended_by": "General Physician / Government TB Centre",
+      "requires_evaluation": true
+    },
+    "stool_test": {
+      "test_name": "Stool Routine & Culture (when clinically indicated)",
+      "what_it_checks": "Infectious bacteria, parasites, or blood cells in stool.",
+      "why_considered": "May be ordered for severe, bloody, or persistent watery diarrhoea.",
+      "recommended_by": "Gastroenterologist / General Physician",
+      "requires_evaluation": true
+    },
+    "electrolytes": {
+      "test_name": "Serum Electrolytes & Kidney Function (if dehydrated)",
+      "what_it_checks": "Sodium, potassium, and hydration/kidney markers.",
+      "why_considered": "Considered in hospital care when severe vomiting or watery diarrhoea causes dehydration.",
+      "recommended_by": "General Physician / Emergency Physician",
+      "requires_evaluation": true
+    },
+    "fbs": {
+      "test_name": "Fasting Blood Glucose (FBS)",
+      "what_it_checks": "Blood sugar level after an overnight fast (8–12 hours).",
+      "why_considered": "Standard screening test for diabetes concerns like frequent urination or excessive thirst.",
+      "recommended_by": "Endocrinologist / General Physician",
+      "requires_evaluation": true
+    },
+    "hba1c": {
+      "test_name": "HbA1c (Glycated Haemoglobin)",
+      "what_it_checks": "Average blood sugar over the past 2–3 months.",
+      "why_considered": "Helps evaluate long-term blood sugar control alongside fasting glucose.",
+      "recommended_by": "Endocrinologist / General Physician",
+      "requires_evaluation": true
+    },
+    "ppbs": {
+      "test_name": "Postprandial Blood Glucose (PPBG)",
+      "what_it_checks": "Blood sugar 2 hours after a meal.",
+      "why_considered": "Shows how the body responds to food sugars during diabetes evaluation.",
+      "recommended_by": "Endocrinologist / General Physician",
+      "requires_evaluation": true
+    },
+    "bp_check": {
+      "test_name": "Repeated Blood Pressure Monitoring",
+      "what_it_checks": "Systolic and diastolic blood pressure readings on separate calm occasions.",
+      "why_considered": "Confirms whether blood pressure is persistently elevated.",
+      "recommended_by": "General Physician / Cardiologist",
+      "requires_evaluation": false
+    },
+    "ecg": {
+      "test_name": "Electrocardiogram (ECG)",
+      "what_it_checks": "Heart rhythm and electrical activity.",
+      "why_considered": "Considered for heart-related symptoms, chest discomfort, or persistent high blood pressure.",
+      "recommended_by": "Cardiologist / General Physician",
+      "requires_evaluation": true
+    },
+    "urine_rm": {
+      "test_name": "Urine Routine & Microscopy (R/M)",
+      "what_it_checks": "White blood cells, bacteria, sugar, or protein in urine.",
+      "why_considered": "Often requested for burning urination or suspected urinary tract infection.",
+      "recommended_by": "General Physician / Urologist",
+      "requires_evaluation": true
+    },
+    "tsh": {
+      "test_name": "TSH (Thyroid-Stimulating Hormone)",
+      "what_it_checks": "Primary screening marker for underactive or overactive thyroid.",
+      "why_considered": "Considered for persistent fatigue, weight change, hair fall, or neck swelling.",
+      "recommended_by": "Endocrinologist / General Physician",
+      "requires_evaluation": true
+    },
+    "free_t4": {
+      "test_name": "Free T4 (when indicated)",
+      "what_it_checks": "Circulating active thyroid hormone level.",
+      "why_considered": "Usually ordered by a doctor alongside or after an abnormal TSH result.",
+      "recommended_by": "Endocrinologist",
+      "requires_evaluation": true
+    }
+  },
+  "specialist_info": {
+    "general physician": {
+      "specialist": "General Physician",
+      "handles": "fever, infections, flu, cough, weakness, routine check-ups, and initial evaluation",
+      "why": "Ideal first point of care for fever, common infections, and coordinating any tests or specialist referrals.",
+      "when_to_consult": "For persistent fever (>2–3 days), general illness, or when unsure which specialist to see.",
+      "keywords": [
+        "general physician",
+        "physician",
+        "gp",
+        "family doctor",
+        "fever",
+        "infection",
+        "cold",
+        "flu",
+        "weakness",
+        "body pain",
+        "tired"
+      ]
+    },
+    "cardiologist": {
+      "specialist": "Cardiologist",
+      "handles": "heart rhythm issues, chest discomfort, high blood pressure, coronary artery disease, and heart health",
+      "why": "Cardiologists specialize in diagnosing and managing conditions of the heart and blood vessels.",
+      "when_to_consult": "For persistent high blood pressure, palpitations, or non-emergency heart risk checks. (For active chest pain or breathlessness, call 112/108 immediately.)",
+      "keywords": [
+        "cardiologist",
+        "cardiology",
+        "heart",
+        "cardiac",
+        "blood pressure",
+        "high bp",
+        "palpitation",
+        "cholesterol"
+      ]
+    },
+    "dermatologist": {
+      "specialist": "Dermatologist",
+      "handles": "skin rashes, acne, eczema, fungal infections, itching, hair fall, and nail problems",
+      "why": "Dermatologists specialize in skin, hair, and nail conditions.",
+      "when_to_consult": "When a rash, itching, mole change, acne, or skin infection persists or spreads.",
+      "keywords": [
+        "dermatologist",
+        "dermatology",
+        "skin",
+        "rash",
+        "acne",
+        "pimple",
+        "eczema",
+        "itching",
+        "fungal",
+        "dandruff",
+        "hair fall",
+        "allergy skin"
+      ]
+    },
+    "ophthalmologist": {
+      "specialist": "Ophthalmologist",
+      "handles": "vision changes, red or painful eyes, cataracts, glaucoma, eye infections, and eye injuries",
+      "why": "Ophthalmologists are medical doctors who evaluate and treat eye and vision diseases.",
+      "when_to_consult": "For persistent eye redness, discharge, strain, blurred vision, or eye pain.",
+      "keywords": [
+        "ophthalmologist",
+        "ophthalmology",
+        "eye",
+        "eyes",
+        "vision",
+        "blurred",
+        "cataract",
+        "pink eye",
+        "conjunctivitis",
+        "glaucoma"
+      ]
+    },
+    "orthopedic": {
+      "specialist": "Orthopaedic Specialist",
+      "handles": "bone fractures, joint pain, knee/back/neck pain, arthritis, ligament injuries, and spine problems",
+      "why": "Orthopaedic doctors focus on bones, joints, muscles, ligaments, and movement.",
+      "when_to_consult": "For persistent joint swelling, back pain, sports injuries, stiffness, or fractures.",
+      "keywords": [
+        "orthopedic",
+        "orthopaedic",
+        "ortho",
+        "bone",
+        "bones",
+        "joint",
+        "joints",
+        "knee",
+        "back pain",
+        "spine",
+        "fracture",
+        "arthritis",
+        "shoulder"
+      ]
+    },
+    "neurologist": {
+      "specialist": "Neurologist",
+      "handles": "migraines, seizures, nerve numbness/tingling, tremors, stroke recovery, dizziness, and memory disorders",
+      "why": "Neurologists specialize in disorders of the brain, spinal cord, and nervous system.",
+      "when_to_consult": "For recurring severe headaches, seizures, numbness, weakness, tremors, or nerve pain. (For sudden stroke signs, call 112/108 immediately.)",
+      "keywords": [
+        "neurologist",
+        "neurology",
+        "brain",
+        "nerve",
+        "nerves",
+        "migraine",
+        "seizure",
+        "numbness",
+        "tingling",
+        "tremor",
+        "stroke",
+        "epilepsy",
+        "memory"
+      ]
+    },
+    "gastroenterologist": {
+      "specialist": "Gastroenterologist",
+      "handles": "stomach pain, acidity, ulcers, liver issues, persistent diarrhoea/constipation, and digestive conditions",
+      "why": "Gastroenterologists specialize in the digestive tract (stomach, intestines, liver, pancreas).",
+      "when_to_consult": "For persistent abdominal pain, chronic acidity, ongoing loose motions, or jaundice.",
+      "keywords": [
+        "gastroenterologist",
+        "gastro",
+        "stomach",
+        "digestive",
+        "digestion",
+        "acidity",
+        "ulcer",
+        "liver",
+        "constipation",
+        "diarrhea",
+        "diarrhoea",
+        "abdomen",
+        "gastric"
+      ]
+    },
+    "nephrologist": {
+      "specialist": "Nephrologist",
+      "handles": "chronic kidney disease, abnormal creatinine, protein in urine, kidney swelling, and recurring kidney issues",
+      "why": "Nephrologists specialize in kidney function, fluid/electrolyte balance, and kidney-related hypertension.",
+      "when_to_consult": "For swollen ankles/face, foamy urine, abnormal kidney lab results, or kidney disease.",
+      "keywords": [
+        "nephrologist",
+        "nephrology",
+        "kidney",
+        "kidneys",
+        "renal",
+        "creatinine",
+        "dialysis",
+        "protein in urine"
+      ]
+    },
+    "ent": {
+      "specialist": "ENT Specialist",
+      "handles": "ear pain or infection, sinusitis, blocked nose, sore throat, tonsils, voice issues, and hearing loss",
+      "why": "ENT (Otolaryngology) specialists treat ear, nose, throat, and sinus conditions.",
+      "when_to_consult": "For recurring ear infections, hearing trouble, sinus pressure, persistent hoarseness, or tonsillitis.",
+      "keywords": [
+        "ent",
+        "ear",
+        "nose",
+        "throat",
+        "sinus",
+        "sinusitis",
+        "tonsil",
+        "tonsils",
+        "hearing",
+        "ringing in ear",
+        "vertigo"
+      ]
+    },
+    "psychiatrist": {
+      "specialist": "Psychiatrist",
+      "handles": "depression, anxiety, panic attacks, insomnia, bipolar disorder, and other mental health conditions",
+      "why": "Psychiatrists are medical doctors who provide confidential diagnosis, therapy guidance, and medication management for mental health.",
+      "when_to_consult": "When stress, low mood, worry, or sleep disruption persists for weeks or affects daily life.",
+      "keywords": [
+        "psychiatrist",
+        "psychiatry",
+        "mental health",
+        "anxiety",
+        "depression",
+        "panic",
+        "stress",
+        "insomnia",
+        "mood"
+      ]
+    },
+    "dentist": {
+      "specialist": "Dentist",
+      "handles": "toothache, cavities, bleeding gums, dental infections, jaw pain, and oral hygiene",
+      "why": "Dentists specialize in preventing and treating conditions of the teeth, gums, and mouth.",
+      "when_to_consult": "For tooth pain, gum swelling/bleeding, tooth sensitivity, or routine dental check-ups.",
+      "keywords": [
+        "dentist",
+        "dental",
+        "tooth",
+        "teeth",
+        "toothache",
+        "gum",
+        "gums",
+        "cavity",
+        "mouth ulcer",
+        "wisdom tooth"
+      ]
+    },
+    "pediatrician": {
+      "specialist": "Pediatrician",
+      "handles": "infant and child fevers, growth/nutrition checks, childhood vaccinations, rashes, and infections",
+      "why": "Pediatricians specialize in the health, development, and age-appropriate care of infants, children, and teenagers.",
+      "when_to_consult": "For any child fever, rash, feeding concern, cough, diarrhoea, or vaccination schedule.",
+      "keywords": [
+        "pediatrician",
+        "paediatrician",
+        "child",
+        "baby",
+        "infant",
+        "kid",
+        "toddler",
+        "newborn",
+        "children"
+      ]
+    },
+    "gynecologist": {
+      "specialist": "Gynecologist",
+      "handles": "menstrual problems, pregnancy care, PCOS, pelvic pain, menopause, and women's reproductive health",
+      "why": "Gynecologists/Obstetricians specialize in women's reproductive health and pregnancy care.",
+      "when_to_consult": "For irregular or painful periods, pregnancy evaluation, pelvic discomfort, or reproductive health checks.",
+      "keywords": [
+        "gynecologist",
+        "gynaecologist",
+        "obstetrician",
+        "women",
+        "period",
+        "periods",
+        "menstrual",
+        "pregnancy",
+        "pregnant",
+        "pcos",
+        "pelvic"
+      ]
+    },
+    "oncologist": {
+      "specialist": "Oncologist",
+      "handles": "cancer screening follow-up, biopsy-confirmed malignancies, tumours, and specialized cancer care",
+      "why": "Oncologists specialize in evaluating and treating cancer after diagnostic imaging or biopsy.",
+      "when_to_consult": "After abnormal cancer-screening tests, unexplained persistent lumps, or specialist referral.",
+      "keywords": [
+        "oncologist",
+        "oncology",
+        "cancer",
+        "tumor",
+        "tumour",
+        "biopsy",
+        "chemotherapy",
+        "malignancy"
+      ]
+    },
+    "endocrinologist": {
+      "specialist": "Endocrinologist / Diabetologist",
+      "handles": "diabetes, blood sugar management, thyroid disorders, hormonal imbalances, and metabolic health",
+      "why": "Endocrinologists/Diabetologists specialize in hormones, insulin, blood sugar, and thyroid glands.",
+      "when_to_consult": "For high blood sugar, HbA1c concerns, thyroid changes, or hormonal symptoms.",
+      "keywords": [
+        "endocrinologist",
+        "diabetologist",
+        "diabetes",
+        "sugar",
+        "thyroid",
+        "hormone",
+        "hormonal",
+        "insulin",
+        "pcos hormone"
+      ]
+    }
+  }
+}

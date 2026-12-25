@@ -33,3 +33,14 @@ htmlcov/
 Thumbs.db
 # Local Netlify folder
 .netlify
+
+# Next.js & private uploaded files
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+dist/
+**/dist/
+data/private_reports/
+**/data/private_reports/
+*.tsbuildinfo

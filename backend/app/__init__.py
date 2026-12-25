@@ -91,7 +91,7 @@ def _register_security_headers(app: Flask) -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "geolocation=(), camera=()")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(self), camera=()")
         if app.config.get("ENV") == "production":
             response.headers.setdefault(
                 "Strict-Transport-Security",
