@@ -284,3 +284,44 @@ def test_separate_admin_login_analytics_privacy_and_languages(client: TestClient
     ov = client.get("/api/analytics/overview").json()["kpis"]
     assert ov["backend_status"] == "online"
     assert "guest_sessions_total" in ov and "active_users" in ov
+
+
+def test_google_oauth_honest_503_remember_me_feedback_and_hospital_dedupe(client: TestClient):
+    from app.clinical.hospitals import _dedupe, classify_facility_type
+
+    # Google OAuth status honest when unconfigured
+    gs = client.get("/api/auth/oauth/google/status").json()
+    assert gs["configured"] is False
+    g_err = client.post("/api/auth/oauth/google", json={"id_token": "x" * 30})
+    assert g_err.status_code == 503
+
+    # Remember-me cookie uses 30-day Max-Age
+    client.post("/api/auth/register", json={"full_name": "Rem User", "email": "rem@test.com", "password": "Password9!", "consent_accepted": True})
+    client.post("/api/auth/logout")
+    lg = client.post("/api/auth/login", json={"identifier": "rem@test.com", "password": "Password9!", "remember_me": True})
+    assert lg.status_code == 200
+    assert "max-age=2592000" in lg.headers.get("set-cookie", "").lower()
+
+    # Chat feedback saves cleanly into UserFeedback
+    fb = client.post("/api/chat/feedback", json={"session_id": "s_fb", "rating": 5, "language": "ar"})
+    assert fb.status_code == 201 and fb.json()["rating"] == 5
+
+    # Super Admin sees feedback
+    client.post("/api/auth/logout")
+    client.post("/api/admin/login", json={"identifier": "root@arogya.test", "password": "RootAdmin99!"})
+    fbs = client.get("/api/admin/feedback").json()["feedback"]
+    assert any(f["rating"] == 5 and f["language"] == "ar" for f in fbs)
+
+    # Hospital classification stays honest ('unknown' NOT lumped into 'private'!)
+    assert classify_facility_type("City Care Trust Hospital", {}) == "unknown"
+    assert classify_facility_type("Government Stanley Medical College", {}) == "government"
+    assert classify_facility_type("Apollo Multispeciality Hospital", {}) == "private"
+
+    # Near-duplicate hospital entries within 120m merge & enrich missing phone
+    merged = _dedupe([
+        {"name": "Apollo Hospital", "lat": 13.0600, "lon": 80.2500, "phone": "", "address": "Greams Rd", "website": "", "opening_hours": "", "specialties": "", "emergency_capable": False},
+        {"name": "Apollo Hospital Main", "lat": 13.0604, "lon": 80.2503, "phone": "+914428290200", "address": "", "website": "https://apollo.example", "opening_hours": "24/7", "specialties": "cardiology", "emergency_capable": True},
+    ])
+    assert len(merged) == 1
+    assert merged[0]["phone"] == "+914428290200"
+    assert merged[0]["emergency_capable"] is True

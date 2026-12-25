@@ -58,10 +58,11 @@ def hash_otp(destination: str, purpose: str, otp: str) -> str:
     return hmac.new(key, msg, hashlib.sha256).hexdigest()
 
 
-def issue_access_token(db: Session, user: User, ip_address: str = "") -> str:
+def issue_access_token(db: Session, user: User, ip_address: str = "", *, remember_me: bool = False) -> str:
     settings = get_settings()
     raw = secrets.token_urlsafe(32)
-    exp = utcnow() + timedelta(hours=settings.token_expiry_hours)
+    hours = (24 * 30) if remember_me else settings.token_expiry_hours
+    exp = utcnow() + timedelta(hours=hours)
     db.add(
         UserSession(
             user_id=user.id,
@@ -248,12 +249,13 @@ def _cookie_flags() -> dict:
     }
 
 
-def set_session_cookie(response: Response, token: str) -> None:
+def set_session_cookie(response: Response, token: str, *, remember_me: bool = False) -> None:
     settings = get_settings()
+    max_age = (30 * 24 * 3600) if remember_me else (settings.token_expiry_hours * 3600)
     response.set_cookie(
         key=SESSION_COOKIE,
         value=token,
-        max_age=settings.token_expiry_hours * 3600,
+        max_age=max_age,
         **_cookie_flags(),
     )
 

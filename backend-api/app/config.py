@@ -65,7 +65,8 @@ class Settings(BaseSettings):
     medlineplus_enabled: bool = True
 
     google_maps_api_key: str = ""
-    hospitals_timeout_seconds: float = 12.0
+    google_client_id: str = ""
+    hospitals_timeout_seconds: float = 14.0
 
     rate_limit_default_per_min: int = 120
     rate_limit_chat_per_min: int = 30

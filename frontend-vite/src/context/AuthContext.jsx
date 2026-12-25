@@ -40,10 +40,10 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (identifier, password) => {
+  const login = async (identifier, password, rememberMe = false) => {
     const data = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, remember_me: Boolean(rememberMe) }),
     });
     setUser(data.user);
     setIsGuest(false);

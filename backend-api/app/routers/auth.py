@@ -96,6 +96,13 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     identifier: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=128)
+    remember_me: bool = Field(default=False)
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(min_length=20, max_length=4096)
+    preferred_language: str = Field(default="en")
+    consent_accepted: bool = Field(default=True)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -237,11 +244,98 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     record_login_attempt(db, ident_hash, ip, True)
     user.last_active_at = utcnow()
     db.commit()
-    token = issue_access_token(db, user, ip)
-    set_session_cookie(response, token)
+    token = issue_access_token(db, user, ip, remember_me=bool(payload.remember_me))
+    set_session_cookie(response, token, remember_me=bool(payload.remember_me))
     log_auth_event(db, event_type="login", identifier=norm, success=True, ip_address=ip, user_id=user.id)
     record_audit(db, action="auth.login", actor=user, entity_type="user", entity_id=user.id, ip_address=ip)
     return {"success": True, "access_token": token, "token_type": "bearer", "user": user.to_public_dict()}
+
+
+@router.get("/oauth/google/status")
+def google_oauth_status():
+    settings = get_settings()
+    configured = bool(settings.google_client_id.strip())
+    return {
+        "success": True,
+        "configured": configured,
+        "client_id": settings.google_client_id.strip() if configured else None,
+        "message": (
+            "Google Sign-In is ready."
+            if configured
+            else "Google OAuth is not configured on this server yet. Set GOOGLE_CLIENT_ID on the backend (and VITE_GOOGLE_CLIENT_ID on frontend) to enable live Google Sign-In."
+        ),
+    }
+
+
+@router.post("/oauth/google")
+def google_oauth_login(payload: GoogleAuthRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Verify real Google ID token server-side; never fakes Google accounts."""
+    import requests as _requests
+
+    ip = client_ip(request)
+    rate_limiter.check(f"auth:{ip}", get_settings().rate_limit_auth_per_min)
+    settings = get_settings()
+    if not settings.google_client_id.strip():
+        raise HTTPException(
+            status_code=503,
+            detail="Google Sign-In is not configured on this server yet. Use Email or Mobile registration/login, or configure GOOGLE_CLIENT_ID.",
+        )
+    try:
+        resp = _requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": payload.id_token},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid Google authentication token.")
+        info = resp.json()
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Unable to verify Google token right now.")
+
+    if info.get("aud") != settings.google_client_id.strip():
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if str(info.get("email_verified")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+
+    email = (info.get("email") or "").strip().lower()
+    full_name = (info.get("name") or email.split("@")[0]).strip()[:140]
+    if not email:
+        raise HTTPException(status_code=400, detail="Google account did not return an email address.")
+
+    user = db.query(User).filter(User.email == email, User.deleted_at.is_(None)).first()
+    created = False
+    if not user:
+        lang = payload.preferred_language if payload.preferred_language in LANGUAGE_CODES else "en"
+        user = User(
+            full_name=full_name,
+            email=email,
+            password_hash=None,
+            role="patient",
+            preferred_language=lang,
+            is_email_verified=True,
+            consent_accepted_at=utcnow(),
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role="patient"))
+        db.add(UserPreference(user_id=user.id, preferred_language=lang, cookie_consent=True, health_storage_consent=True))
+        db.add(UserContact(user_id=user.id, contact_type="email", value=email, is_primary=True, is_verified=True, verified_at=utcnow()))
+        db.add(PatientProfile(user_id=user.id))
+        db.add(Notification(user_id=user.id, kind="welcome", title="Welcome to Arogya AI", body="Signed in with Google."))
+        created = True
+    elif not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is disabled. Contact support.")
+    else:
+        user.is_email_verified = True
+        user.last_active_at = utcnow()
+
+    db.commit()
+    token = issue_access_token(db, user, ip, remember_me=True)
+    set_session_cookie(response, token, remember_me=True)
+    log_auth_event(db, event_type="google_register" if created else "google_login", identifier=email, success=True, ip_address=ip, user_id=user.id)
+    return {"success": True, "created": created, "access_token": token, "token_type": "bearer", "user": user.to_public_dict()}
 
 
 @router.post("/otp/request")

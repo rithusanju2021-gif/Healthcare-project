@@ -455,3 +455,49 @@ table.data-table th { font-size: .76rem; text-transform: uppercase; color: var(-
 @keyframes spin360 {
   to { transform: rotate(360deg); }
 }
+
+/* Hospital filter chips, skeletons, modal & active voice highlight */
+.quick-chip.active-chip {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+}
+.skeleton {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+  border-radius: 8px;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.modal-card {
+  width: min(560px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.msg-card.speaking-active {
+  border-color: var(--cyan) !important;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.16), 0 6px 18px rgba(8, 145, 178, 0.10) !important;
+}
+.pw-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.pw-meter-bar {
+  height: 100%;
+  transition: width .2s ease, background-color .2s ease;
+}

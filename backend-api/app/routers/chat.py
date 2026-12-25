@@ -20,6 +20,7 @@ from app.models import (
     SymptomRecord,
     SymptomSession,
     User,
+    UserFeedback,
     UserPreference,
     iso_utc,
     utcnow,
@@ -302,3 +303,29 @@ def delete_session(session_id: str, user: User = Depends(get_current_user), db: 
     s.deleted_at = utcnow()
     db.commit()
     return {"success": True}
+
+
+class FeedbackRequest(BaseModel):
+    session_id: str = Field(default="", max_length=80)
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
+    language: str = Field(default="en", max_length=10)
+
+
+@router.post("/feedback", status_code=201)
+def submit_feedback(
+    payload: FeedbackRequest,
+    user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    lang = payload.language if payload.language in LANGUAGE_CODES else "en"
+    fb = UserFeedback(
+        user_id=user.id if user else None,
+        session_id=payload.session_id.strip(),
+        rating=payload.rating,
+        comment=payload.comment.strip(),
+        language=lang,
+    )
+    db.add(fb)
+    db.commit()
+    return {"success": True, "id": fb.id, "rating": fb.rating}

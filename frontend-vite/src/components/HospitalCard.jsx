@@ -1,15 +1,23 @@
 import { useState } from "react";
+import { Bookmark, Check, Clock, ExternalLink, Info, MapPin, Navigation, Phone, Siren, Stethoscope } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Bookmark, Check, Navigation, Phone, Stethoscope } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { apiRequest } from "../services/api";
 
-export function HospitalCard({ hospital }) {
+export function HospitalCard({ hospital, onViewDetails }) {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [saved, setSaved] = useState(false);
-  const isGov = hospital.facility_type === "government";
+
+  const ftype = hospital.facility_type || "unknown";
+  const badgeMeta =
+    ftype === "government"
+      ? { label: "Government", cls: "badge-green" }
+      : ftype === "private"
+        ? { label: "Private", cls: "badge-blue" }
+        : { label: "Hospital", cls: "" };
+
   const specTxt = Array.isArray(hospital.specialties) ? hospital.specialties.join(", ") : hospital.specialties || "";
 
   const handleSave = async () => {
@@ -18,7 +26,7 @@ export function HospitalCard({ hospital }) {
         method: "POST",
         body: JSON.stringify({
           hospital_name: hospital.name,
-          facility_type: hospital.facility_type || "unknown",
+          facility_type: ftype,
           address: hospital.address || "",
           phone: hospital.phone || "",
           directions_url: hospital.directions_url || "",
@@ -31,38 +39,71 @@ export function HospitalCard({ hospital }) {
   };
 
   return (
-    <article className="card stack" style={{ gap: ".55rem" }}>
-      <div className="between" style={{ alignItems: "flex-start" }}>
-        <strong style={{ fontSize: ".95rem" }}>{hospital.name}</strong>
-        <span className={`badge ${isGov ? "badge-green" : "badge-blue"}`}>
-          {isGov ? "Government" : "Private"}
-        </span>
+    <article className="card stack" style={{ gap: ".55rem", height: "100%", display: "flex", flexDirection: "column" }}>
+      <div className="between" style={{ alignItems: "flex-start", gap: ".5rem" }}>
+        <strong style={{ fontSize: ".97rem", lineHeight: 1.3 }}>{hospital.name}</strong>
+        {hospital.distance_km !== undefined && (
+          <span className="badge badge-blue" style={{ flex: "none" }}>
+            <MapPin size={11} aria-hidden="true" /> {Number(hospital.distance_km).toFixed(1)} km
+          </span>
+        )}
       </div>
-      <div style={{ fontSize: ".82rem", color: "var(--muted)" }}>{hospital.address || "Address unavailable"}</div>
-      {specTxt && <div style={{ fontSize: ".8rem", color: "var(--text-soft)" }}>Specialties: {specTxt}</div>}
-      {hospital.distance_km !== undefined && (
-        <div style={{ fontSize: ".8rem", fontWeight: 600 }}>{Number(hospital.distance_km).toFixed(1)} km away</div>
+
+      <div className="row" style={{ gap: ".35rem" }}>
+        <span className={`badge ${badgeMeta.cls}`}>{badgeMeta.label}</span>
+        {hospital.emergency_capable && (
+          <span className="badge badge-red"><Siren size={11} aria-hidden="true" /> Emergency</span>
+        )}
+        {(hospital.categories || []).includes("multispecialty") && (
+          <span className="badge">Multi-Speciality</span>
+        )}
+      </div>
+
+      <div style={{ fontSize: ".82rem", color: "var(--muted)" }}>
+        {hospital.address || "Address not listed in map data"}
+      </div>
+
+      {specTxt && (
+        <div style={{ fontSize: ".79rem", color: "var(--text-soft)" }}>
+          <strong>Specialties:</strong> {specTxt}
+        </div>
       )}
-      <div className="row" style={{ marginTop: ".2rem" }}>
+
+      {hospital.opening_hours && (
+        <div className="row" style={{ gap: ".3rem", fontSize: ".78rem", color: "var(--text-soft)" }}>
+          <Clock size={13} aria-hidden="true" /> {hospital.opening_hours}
+        </div>
+      )}
+
+      <div className="row" style={{ marginTop: "auto", paddingTop: ".35rem", gap: ".4rem" }}>
         {hospital.phone ? (
-          <a className="btn btn-secondary btn-sm" href={`tel:${hospital.phone}`}>
-            <Phone size={14} aria-hidden="true" /> {t("contact")}
+          <a className="btn btn-primary btn-sm" href={`tel:${hospital.phone}`}>
+            <Phone size={14} aria-hidden="true" /> Call Now
           </a>
         ) : (
-          <span style={{ fontSize: ".78rem", color: "var(--muted)" }}>Phone unavailable</span>
+          <span className="badge" style={{ fontSize: ".72rem" }}>Phone unavailable</span>
         )}
         {hospital.directions_url && (
           <a className="btn btn-secondary btn-sm" href={hospital.directions_url} target="_blank" rel="noopener noreferrer">
             <Navigation size={14} aria-hidden="true" /> {t("directions")}
           </a>
         )}
-        <Link className="btn btn-primary btn-sm" to="/doctors">
-          <Stethoscope size={14} aria-hidden="true" /> {t("viewDoctors")}
+        {onViewDetails && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onViewDetails(hospital)}>
+            <Info size={14} aria-hidden="true" /> View Details
+          </button>
+        )}
+        {hospital.website && (
+          <a className="btn btn-secondary btn-sm" href={hospital.website} target="_blank" rel="noopener noreferrer" aria-label="Website">
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+        <Link className="btn btn-secondary btn-sm" to="/doctors" title={t("viewDoctors")} aria-label={t("viewDoctors")}>
+          <Stethoscope size={14} aria-hidden="true" />
         </Link>
         {user && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleSave} disabled={saved}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleSave} disabled={saved} title="Save hospital" aria-label="Save hospital">
             {saved ? <Check size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
-            {saved ? "Saved" : "Save"}
           </button>
         )}
       </div>
