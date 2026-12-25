@@ -252,12 +252,19 @@ cd backend-api
 - **Specialty-Aware Chat:** Queries like *"I have a skin allergy. Find a nearby hospital."* identify **Dermatologist** (16 specialties including **Pulmonologist**), fetch real nearby facilities prioritizing any documented specialty tag, and request GPS only when needed.
 
 ## 19. Vercel Deployment Instructions
-1. Import this GitHub repository into Vercel (or keep your existing Vercel project connected).
-2. Set **Root Directory:** `frontend-vite`
-3. **Build Command:** `npm run build`
-4. **Output Directory:** `dist`
-5. Add **Environment Variable:** `VITE_API_URL=https://<your-render-service>.onrender.com` (and optional `VITE_GOOGLE_CLIENT_ID`).
-6. `frontend-vite/vercel.json` automatically configures React Router SPA fallback (`/(.*) → /index.html`), security headers, and `Permissions-Policy: geolocation=(self), microphone=(self)`.
+For your Vercel project (**`healthcare-project-arogya-ai-frontend`**, branch **`master`**):
+1. Open **Vercel Dashboard → Project Settings → Build & Development Settings** (and **General → Root Directory**).
+2. Set **Root Directory:** `frontend-vite` *(replaces the removed legacy `arogya-ai-frontend/frontend` path)*.
+3. **Framework Preset:** `Vite`
+4. **Install Command:** `npm install`
+5. **Build Command:** `npm run build`
+6. **Output Directory:** `dist`
+7. Add **Environment Variables** in Vercel (public only — **never** add secrets or service-role keys):
+   - `VITE_API_URL=https://<your-render-service>.onrender.com` *(required in production — no localhost fallback)*
+   - `VITE_SUPABASE_URL=https://<your-project>.supabase.co` *(required for `/verify` Phone OTP)*
+   - `VITE_SUPABASE_PUBLISHABLE_KEY=<your-supabase-anon-or-publishable-key>` *(required for `/verify` Phone OTP)*
+8. `frontend-vite/vercel.json` automatically configures React Router SPA fallback (`/(.*) → /index.html`), security headers, and `Permissions-Policy: geolocation=(self), microphone=(self), camera=()`.
+9. Trigger a **Redeploy** from the Vercel dashboard after saving Root Directory & Environment Variables.
 
 ## 20. Render Deployment Instructions
 - Use **`backend-api/render.yaml`** (or update your existing Render service settings):

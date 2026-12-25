@@ -1,6 +1,6 @@
 # Arogya AI — Public Health Chatbot Backend
 
-Secure, modular Flask REST API powering the **Arogya AI** public health awareness chatbot (`arogya-ai-frontend/frontend/`) and the **separate Admin Monitoring Dashboard** (`admin-dashboard/`).
+Secure, modular Flask REST API (legacy v1 backend preserved while root `render.yaml` still targets `backend/`; the active React + Vite frontend in `frontend-vite/` connects to `backend-api/`).
 
 > **Medical Disclaimer:** This chatbot provides general public health awareness information only. It does not replace professional medical consultation, diagnosis or treatment.
 
@@ -69,15 +69,11 @@ The CLI uses `getpass` (hidden input) and writes a bcrypt-hashed password plus a
    .venv\Scripts\Activate.ps1
    python app.py
    ```
-2. **User Portal (`http://127.0.0.1:8000`):**
+2. **React + Vite Frontend (`http://localhost:5173`):**
    ```powershell
-   cd arogya-ai-frontend\frontend
-   python -m http.server 8000
-   ```
-3. **Separate Admin Monitoring Portal (`http://127.0.0.1:8001/login.html`):**
-   ```powershell
-   cd admin-dashboard
-   python -m http.server 8001
+   cd ..\frontend-vite
+   npm install
+   npm run dev
    ```
 
 ---
