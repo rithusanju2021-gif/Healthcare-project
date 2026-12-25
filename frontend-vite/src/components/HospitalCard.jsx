@@ -14,9 +14,17 @@ export function HospitalCard({ hospital, onViewDetails }) {
   const badgeMeta =
     ftype === "government"
       ? { label: "Government", cls: "badge-green" }
-      : ftype === "private"
-        ? { label: "Private", cls: "badge-blue" }
-        : { label: "Hospital", cls: "" };
+      : ftype === "phc_chc"
+        ? { label: "PHC / CHC", cls: "badge-green" }
+        : ftype === "private"
+          ? { label: "Private", cls: "badge-blue" }
+          : ftype === "clinic"
+            ? { label: "Clinic", cls: "" }
+            : ftype === "diagnostic"
+              ? { label: "Diagnostic Lab", cls: "" }
+              : ftype === "pharmacy"
+                ? { label: "Pharmacy", cls: "" }
+                : { label: "Hospital", cls: "" };
 
   const specTxt = Array.isArray(hospital.specialties) ? hospital.specialties.join(", ") : hospital.specialties || "";
 
@@ -51,6 +59,9 @@ export function HospitalCard({ hospital, onViewDetails }) {
 
       <div className="row" style={{ gap: ".35rem" }}>
         <span className={`badge ${badgeMeta.cls}`}>{badgeMeta.label}</span>
+        {hospital.specialty_match && (
+          <span className="badge badge-green">Specialty listed</span>
+        )}
         {hospital.emergency_capable && (
           <span className="badge badge-red"><Siren size={11} aria-hidden="true" /> Emergency</span>
         )}

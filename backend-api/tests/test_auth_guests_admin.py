@@ -325,3 +325,32 @@ def test_google_oauth_honest_503_remember_me_feedback_and_hospital_dedupe(client
     assert len(merged) == 1
     assert merged[0]["phone"] == "+914428290200"
     assert merged[0]["emergency_capable"] is True
+
+
+def test_specialty_aware_hospital_chat_categories_and_supabase_sync_guard(client: TestClient):
+    from app.clinical.hospitals import _matches_specialty, classify_facility_type
+
+    # Pulmonologist added (16 specialties total)
+    specs = client.get("/api/specialties").json()["specialties"]
+    assert any("Pulmonologist" in s["name"] for s in specs)
+    assert len(specs) == 16
+
+    # Extended free OSM categories classified honestly
+    assert classify_facility_type("Anna Nagar Urban Primary Health Centre", {}) == "phc_chc"
+    assert classify_facility_type("MedPlus Pharmacy", {"amenity": "pharmacy"}) == "pharmacy"
+    assert classify_facility_type("Aarthi Scans & Labs", {"healthcare": "laboratory"}) == "diagnostic"
+    assert classify_facility_type("Skin Care Clinic", {"amenity": "clinic"}) == "clinic"
+
+    # Honest specialty matching
+    assert _matches_specialty({"name": "Sunrise Clinic", "specialties": "dermatology"}, "dermatologist") is True
+    assert _matches_specialty({"name": "City Hospital", "specialties": ""}, "dermatologist") is False
+
+    # Combined chat query: identifies Dermatologist & asks location politely (never invents hospitals!)
+    ch = client.post("/api/chat", json={"message": "I have a skin allergy. Find a nearby hospital.", "language": "en"}).json()
+    assert "dermatologist" in ch["reply"].lower()
+    assert ch["request_location"] is True
+    assert ch["hospitals"] is None
+
+    # Supabase sync strictly rejects missing/invalid JWTs (401)
+    assert client.post("/api/auth/supabase/sync").status_code == 401
+    assert client.post("/api/auth/supabase/sync", headers={"Authorization": "Bearer fake.jwt.token"}).status_code == 401

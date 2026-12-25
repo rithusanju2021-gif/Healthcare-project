@@ -227,11 +227,29 @@ cd backend-api
 .\.venv\Scripts\python.exe create_super_admin.py
 ```
 
-## 18. How to Connect Supabase
+## 18. How to Connect Supabase & Free Test Phone OTP
 1. Create or open your existing Supabase PostgreSQL project.
 2. Open **SQL Editor** and run `backend-api/migrations/001_platform_upgrade.sql`, then `002_auth_guests_admin.sql`.
 3. Copy your PostgreSQL connection string (`DATABASE_URL`), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWT_SECRET` into **Render → Environment** (never into Vercel).
-4. Verify connectivity at `GET https://<render-url>/api/health` (`database: "connected"`, `database_dialect: "postgresql"`).
+4. Copy `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` into `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`frontend-vite/.env` & Vercel).
+5. **Free Dev Test Phone OTPs (Supabase Built-In):**
+   - Go to **Supabase Dashboard → Authentication → Sign In / Providers → Phone**.
+   - Enable Phone (placeholder provider creds are accepted strictly when using test numbers).
+   - Under **Test Phone Numbers and OTPs**, add pairs in international format **without `+` or spaces**, e.g. `919876543210=123456`, set **Test OTPs Valid Until**, and click **Save**.
+   - Use `/verify` in the React app to test real `/auth/v1/otp` → `/auth/v1/verify` → `POST /api/auth/supabase/sync`. Test OTPs are **not** real SMS delivery and do not apply to Phone MFA.
+6. **Production India SMS Reality (No True Permanent Free Tier):**
+   - TRAI **DLT** registration (Principal Entity, 6-char Sender ID Header, exact OTP template) is mandatory for Indian production OTPs.
+   - **MSG91** (~₹0.18–₹0.25/OTP + 18% GST, native INR; recommended via Supabase Send SMS Hook / Edge Function).
+   - **Fast2SMS** (small KYC trial credits, pay-as-you-go slabs, basic SLA).
+   - **Twilio** (native Supabase integration, USD billing — costlier for India-only traffic, still requires DLT).
+7. Verify connectivity at `GET https://<render-url>/api/health` (`database: "connected"`, `database_dialect: "postgresql"`).
+
+## 18b. Free Location, Hospital Discovery & Map Workflow
+- **Source:** 100% free & open-source **OpenStreetMap** (**Overpass API** + **Nominatim** forward/structured reverse geocoding + **Leaflet** interactive map tiles) with **5-min Overpass / 30-min geocode in-memory TTL caching** and retry backoff to respect OSM rate limits.
+- **Categories:** Hospitals, Government, PHC/CHC, Private, Clinics, Diagnostic Labs, Pharmacies, Emergency, Multi-Speciality, Specialty.
+- **Distances:** Quick presets (`2 km`, `5 km`, `10 km`, `25 km`) + custom distance (`1–25 km`), sorted nearest-first with Haversine km.
+- **Honest Data Notice:** OpenStreetMap is community-maintained and may not list every facility, specialty, or phone number. Confirm hours/availability directly before visiting. No bed availability or fake ratings are fabricated.
+- **Specialty-Aware Chat:** Queries like *"I have a skin allergy. Find a nearby hospital."* identify **Dermatologist** (16 specialties including **Pulmonologist**), fetch real nearby facilities prioritizing any documented specialty tag, and request GPS only when needed.
 
 ## 19. Vercel Deployment Instructions
 1. Import this GitHub repository into Vercel (or keep your existing Vercel project connected).

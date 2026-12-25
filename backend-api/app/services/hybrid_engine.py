@@ -51,6 +51,32 @@ def detect_body_locations(text: str) -> list[str]:
     return [name for name, pat in BODY_LOCATION_PATTERNS if pat.search(text or "")]
 
 
+_SPECIALTY_QUERY_RULES: list[tuple[str, str, re.Pattern[str]]] = [
+    ("dermatologist", "Dermatologist", re.compile(r"\b(skin|rash|itch|allergy|eczema|acne|dermat|blister|fungal|hives)\b", re.IGNORECASE)),
+    ("cardiologist", "Cardiologist", re.compile(r"\b(heart|cardio|bp|blood pressure|palpitation|hypertension)\b", re.IGNORECASE)),
+    ("pulmonologist", "Pulmonologist", re.compile(r"\b(lung|asthma|wheez|copd|pulmon|chest infection|persistent cough|tuberculosis|tb)\b", re.IGNORECASE)),
+    ("neurologist", "Neurologist", re.compile(r"\b(brain|nerve|migraine|neuro|vertigo|seizure history|numbness)\b", re.IGNORECASE)),
+    ("orthopedic", "Orthopedic Specialist", re.compile(r"\b(bone|joint|knee|fracture|back pain|spine|ortho|arthritis)\b", re.IGNORECASE)),
+    ("pediatrician", "Pediatrician", re.compile(r"\b(child|baby|infant|kid|toddler|pediatr|paediatr)\b", re.IGNORECASE)),
+    ("gynecologist", "Gynecologist", re.compile(r"\b(pregnan|period|menstru|gynec|gynaec|matern|women'?s health|pcos)\b", re.IGNORECASE)),
+    ("ent", "ENT Specialist", re.compile(r"\b(ear|nose|throat|sinus|tonsil|ent)\b", re.IGNORECASE)),
+    ("ophthalmologist", "Ophthalmologist", re.compile(r"\b(eye|vision|blurry|cataract|red eye|ophthalm)\b", re.IGNORECASE)),
+    ("dentist", "Dentist", re.compile(r"\b(tooth|teeth|gum|dental|dentist|cavity)\b", re.IGNORECASE)),
+    ("psychiatrist", "Psychiatrist", re.compile(r"\b(mental|anxiety|depress|stress|insomnia|psychiatr|panic)\b", re.IGNORECASE)),
+    ("gastroenterologist", "Gastroenterologist", re.compile(r"\b(stomach|acidity|ulcer|liver|digest|gastro|diarrhea|constipation)\b", re.IGNORECASE)),
+    ("endocrinologist", "Endocrinologist", re.compile(r"\b(diabetes|sugar|thyroid|hormone|endocrin)\b", re.IGNORECASE)),
+    ("nephrologist", "Nephrologist", re.compile(r"\b(kidney|renal|urine|urinary|dialysis|nephro)\b", re.IGNORECASE)),
+    ("oncologist", "Oncologist", re.compile(r"\b(cancer|tumor|oncolog|chemo)\b", re.IGNORECASE)),
+]
+
+
+def _infer_specialty_from_query(text: str) -> dict[str, str] | None:
+    for key, label, pat in _SPECIALTY_QUERY_RULES:
+        if pat.search(text or ""):
+            return {"key": key, "label": label}
+    return None
+
+
 def detect_patient_intent(text: str, has_symptoms: bool, hosp_intent: dict | None, emergency: bool) -> str:
     low = (text or "").lower()
     if emergency:
@@ -401,22 +427,36 @@ def generate_chat_response(
             "disclaimer": safety_module.disclaimer(target_lang),
         }
 
-    # 2. Inline verified hospital discovery (real Overpass/Nominatim/Google Places only)
+    # 2. Inline verified hospital + specialty-aware discovery (real OSM/Nominatim only)
     if req.hospital_intent:
         hi = req.hospital_intent
+        detected_spec = _infer_specialty_from_query(req.message)
+        spec_key = detected_spec["key"] if detected_spec else ""
+        spec_label = detected_spec["label"] if detected_spec else ""
+        spec_lead = f"A **{spec_label}** is typically the relevant specialist for this concern. " if spec_label else ""
+
         if lat is not None and lon is not None:
             try:
                 h_res = hosp_svc.discover_nearby_hospitals(
-                    lat, lon, facility_type=hi["facility_type"], config={"HOSPITALS_TIMEOUT_SECONDS": get_settings().hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": get_settings().google_maps_api_key}
+                    lat, lon, facility_type=hi["facility_type"], specialty=spec_key,
+                    config={"HOSPITALS_TIMEOUT_SECONDS": get_settings().hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": get_settings().google_maps_api_key},
+                )
+                spec_note = (
+                    f" ({h_res['specialty_verified_matches']} explicitly tagged for {spec_label} in OpenStreetMap; confirm specialist availability by phone.)"
+                    if spec_label
+                    else " Confirm specialist availability and hours by phone before visiting."
                 )
                 return {
-                    "reply": safety_module.attach_disclaimer(f"Found {h_res['count']} verified map hospital(s) near your location ({h_res['source']}). Confirm availability by phone before visiting.", target_lang),
+                    "reply": safety_module.attach_disclaimer(
+                        f"{spec_lead}Found {h_res['count']} real nearby facility/facilities ({h_res['source']}).{spec_note}",
+                        target_lang,
+                    ),
                     "language": target_lang,
                     "detected_language": structured["language"],
                     "engine": "hospitals",
                     "emergency": False,
                     "structured": structured,
-                    "assessment": None,
+                    "assessment": {"doctor_recommendations": [{"specialist": spec_label}] if spec_label else [], "is_diagnosis": False},
                     "hospitals": h_res,
                     "request_location": False,
                     "expandable_sections": [],
@@ -424,7 +464,10 @@ def generate_chat_response(
                 }
             except Exception:
                 return {
-                    "reply": safety_module.attach_disclaimer("Live hospital lookup is temporarily unavailable. I never display fabricated hospitals — please try again shortly or call 112 / 108 in an emergency.", target_lang),
+                    "reply": safety_module.attach_disclaimer(
+                        f"{spec_lead}Live hospital lookup is temporarily unavailable. I never display fabricated hospitals — please try again shortly or call 112 / 108 in an emergency.",
+                        target_lang,
+                    ),
                     "language": target_lang,
                     "detected_language": structured["language"],
                     "engine": "hospitals",
@@ -440,17 +483,26 @@ def generate_chat_response(
             try:
                 glat, glon, label = hosp_svc.geocode_location(hi["location_query"])
                 h_res = hosp_svc.discover_nearby_hospitals(
-                    glat, glon, facility_type=hi["facility_type"], config={"HOSPITALS_TIMEOUT_SECONDS": get_settings().hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": get_settings().google_maps_api_key}
+                    glat, glon, facility_type=hi["facility_type"], specialty=spec_key,
+                    config={"HOSPITALS_TIMEOUT_SECONDS": get_settings().hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": get_settings().google_maps_api_key},
                 )
                 h_res["resolved_location"] = label
+                spec_note = (
+                    f" ({h_res['specialty_verified_matches']} tagged for {spec_label} in OpenStreetMap — confirm specialist availability by phone.)"
+                    if spec_label
+                    else ""
+                )
                 return {
-                    "reply": safety_module.attach_disclaimer(f"Found {h_res['count']} real hospital(s) near **{label}** ({h_res['source']}).", target_lang),
+                    "reply": safety_module.attach_disclaimer(
+                        f"{spec_lead}Found {h_res['count']} real healthcare facility/facilities near **{label}** ({h_res['source']}).{spec_note}",
+                        target_lang,
+                    ),
                     "language": target_lang,
                     "detected_language": structured["language"],
                     "engine": "hospitals",
                     "emergency": False,
                     "structured": structured,
-                    "assessment": None,
+                    "assessment": {"doctor_recommendations": [{"specialist": spec_label}] if spec_label else [], "is_diagnosis": False},
                     "hospitals": h_res,
                     "request_location": False,
                     "expandable_sections": [],
@@ -458,14 +510,17 @@ def generate_chat_response(
                 }
             except Exception:
                 pass
+        ask_loc = (
+            f"{spec_lead}May I access your current location to find nearby hospitals or clinics? You can also type your city or PIN code."
+        )
         return {
-            "reply": safety_module.attach_disclaimer("Share your location or enter a city/PIN code so I can show real nearby Government and Private hospitals.", target_lang),
+            "reply": safety_module.attach_disclaimer(ask_loc, target_lang),
             "language": target_lang,
             "detected_language": structured["language"],
             "engine": "hospitals",
             "emergency": False,
             "structured": structured,
-            "assessment": None,
+            "assessment": {"doctor_recommendations": [{"specialist": spec_label}] if spec_label else [], "is_diagnosis": False},
             "hospitals": None,
             "request_location": True,
             "expandable_sections": [],

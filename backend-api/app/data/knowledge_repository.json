@@ -1587,6 +1587,12 @@
         "insulin",
         "pcos hormone"
       ]
+    },
+    "pulmonologist": {
+      "specialist": "Pulmonologist",
+      "handles": "Asthma, chronic cough, lung infections, COPD, tuberculosis follow-up, and breathing issues.",
+      "why": "A Pulmonologist specializes in the lungs and respiratory system.",
+      "when_to_consult": "For a cough lasting over 2 weeks, wheezing, or recurring breathing concerns. Seek urgent emergency care (112/108) for severe shortness of breath."
     }
   }
 }

@@ -58,8 +58,8 @@ def reverse_geo(
     lon: float = Query(..., ge=-180, le=180),
 ):
     settings = get_settings()
-    label = hosp_svc.reverse_geocode(lat, lon, timeout=min(10.0, settings.hospitals_timeout_seconds))
-    return {"success": True, "label": label}
+    info = hosp_svc.reverse_geocode_structured(lat, lon, timeout=min(10.0, settings.hospitals_timeout_seconds))
+    return {"success": True, **info}
 
 
 @router.get("/nearby")
@@ -68,16 +68,17 @@ def nearby(
     lon: float = Query(..., ge=-180, le=180),
     radius: int = Query(default=8000, ge=1000, le=25000),
     type: str = Query(default="all"),
+    specialty: str = Query(default=""),
     q: str = Query(default=""),
 ):
     settings = get_settings()
     try:
         res = hosp_svc.discover_nearby_hospitals(
-            lat, lon, radius_m=radius, query=q, facility_type=type,
+            lat, lon, radius_m=radius, query=q, facility_type=type, specialty=specialty,
             config={"HOSPITALS_TIMEOUT_SECONDS": settings.hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": settings.google_maps_api_key},
         )
-        label = hosp_svc.reverse_geocode(lat, lon, timeout=min(6.0, settings.hospitals_timeout_seconds))
-        return {"success": True, "resolved_location": label, **res}
+        geo = hosp_svc.reverse_geocode_structured(lat, lon, timeout=min(6.0, settings.hospitals_timeout_seconds))
+        return {"success": True, "resolved_location": geo["label"], "location_details": geo, **res}
     except hosp_svc.HospitalServiceError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
 
@@ -87,13 +88,14 @@ def search(
     location: str = Query(..., min_length=2),
     radius: int = Query(default=8000, ge=1000, le=25000),
     type: str = Query(default="all"),
+    specialty: str = Query(default=""),
     q: str = Query(default=""),
 ):
     settings = get_settings()
     try:
         glat, glon, label = hosp_svc.geocode_location(location, timeout=settings.hospitals_timeout_seconds)
         res = hosp_svc.discover_nearby_hospitals(
-            glat, glon, radius_m=radius, query=q, facility_type=type,
+            glat, glon, radius_m=radius, query=q, facility_type=type, specialty=specialty,
             config={"HOSPITALS_TIMEOUT_SECONDS": settings.hospitals_timeout_seconds, "GOOGLE_MAPS_API_KEY": settings.google_maps_api_key},
         )
         return {"success": True, "resolved_location": label, **res}

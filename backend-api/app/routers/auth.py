@@ -338,6 +338,69 @@ def google_oauth_login(payload: GoogleAuthRequest, request: Request, response: R
     return {"success": True, "created": created, "access_token": token, "token_type": "bearer", "user": user.to_public_dict()}
 
 
+@router.post("/supabase/sync")
+def sync_supabase_session(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Exchange a verified Supabase Auth JWT (e.g., from Phone OTP or Test OTP) for an HttpOnly session cookie.
+
+    NEVER trusts frontend-supplied user IDs or roles; validates JWT signature & claims server-side.
+    """
+    from app.security import _verify_supabase_jwt
+
+    auth_hdr = request.headers.get("Authorization", "")
+    raw_jwt = auth_hdr.replace("Bearer ", "").strip() if auth_hdr.startswith("Bearer ") else ""
+    if not raw_jwt:
+        raise HTTPException(status_code=401, detail="Supabase access token required.")
+    claims = _verify_supabase_jwt(raw_jwt)
+    if not claims or not claims.get("sub"):
+        raise HTTPException(status_code=401, detail="Invalid or expired Supabase token.")
+
+    sub = str(claims["sub"])
+    phone = str(claims.get("phone") or "").strip() or None
+    if phone and not phone.startswith("+"):
+        phone = f"+{phone}"
+    email = (str(claims.get("email") or "").strip().lower()) or None
+
+    user = db.query(User).filter(User.supabase_uid == sub, User.deleted_at.is_(None)).first()
+    if not user and phone:
+        user = db.query(User).filter(User.phone_number == phone, User.deleted_at.is_(None)).first()
+    if not user and email:
+        user = db.query(User).filter(User.email == email, User.deleted_at.is_(None)).first()
+
+    if not user:
+        display = (claims.get("user_metadata") or {}).get("full_name") or (phone or email or "Arogya User")
+        user = User(
+            supabase_uid=sub,
+            full_name=str(display)[:140],
+            email=email,
+            phone_number=phone,
+            password_hash=None,
+            role="patient",
+            is_phone_verified=bool(phone),
+            is_email_verified=bool(email and claims.get("email_confirmed_at")),
+            consent_accepted_at=utcnow(),
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role="patient"))
+        db.add(UserPreference(user_id=user.id, preferred_language="en", cookie_consent=True, health_storage_consent=True))
+        if phone:
+            db.add(UserContact(user_id=user.id, contact_type="phone", value=phone, is_primary=True, is_verified=True, verified_at=utcnow()))
+        if email:
+            db.add(UserContact(user_id=user.id, contact_type="email", value=email, is_primary=(not phone), is_verified=bool(claims.get("email_confirmed_at"))))
+        db.add(PatientProfile(user_id=user.id))
+    else:
+        user.supabase_uid = sub
+        if phone:
+            user.is_phone_verified = True
+        user.last_active_at = utcnow()
+    db.commit()
+
+    token = issue_access_token(db, user, client_ip(request), remember_me=True)
+    set_session_cookie(response, token, remember_me=True)
+    log_auth_event(db, event_type="supabase_phone_sync", identifier=phone or email or sub, success=True, user_id=user.id)
+    return {"success": True, "user": user.to_public_dict()}
+
+
 @router.post("/otp/request")
 def request_otp(payload: OtpRequest, request: Request, db: Session = Depends(get_db)):
     ip = client_ip(request)
